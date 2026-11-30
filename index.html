@@ -194,6 +194,10 @@ select { background: var(--sunken); border: 1px solid var(--line); border-radius
 .set h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .field { display: grid; gap: 6px; font-size: 14px; }
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.url-add { margin: 10px 0 14px; }
+.url-row { display: flex; gap: 8px; }
+.url-row input { flex: 1; }
+.url-row .btn { flex: none; }
 .field output { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 input[type="number"], input[type="text"] { width: 100%; background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px; }
@@ -516,6 +520,14 @@ details.more-help[open] { display: grid; gap: 8px; }
         <p id="drop-text">или нажмите, чтобы выбрать. Можно сразу много, можно вставить картинку через Ctrl+V.</p>
         <div class="exts" id="exts"></div>
       </label>
+
+      <div class="field url-add">
+        <label for="url-in">Или ссылка на видео/аудио (прямая, с хоста, который разрешает скачивание)</label>
+        <div class="url-row">
+          <input type="text" id="url-in" placeholder="https://…/video.mp4" autocomplete="off" spellcheck="false">
+          <button class="btn" id="url-go" type="button">Добавить</button>
+        </div>
+      </div>
 
       <section class="panel" aria-labelledby="q-title">
         <div class="panel-head">
@@ -2273,6 +2285,45 @@ details.more-help[open] { display: grid; gap: 8px; }
     addFiles(list.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `${WORD('вставка')}-${Date.now()}-${i + 1}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })));
     toast('Добавлено из буфера обмена');
   });
+
+  // ---------- Input: by URL ----------
+  // Works only for hosts that serve the file with CORS allowed — the browser
+  // itself refuses to hand over bytes from a host that doesn't, and there's
+  // no way around that without a server in between.
+  const MIME_EXT = {
+    'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv',
+    'video/mp2t': 'ts', 'video/3gpp': '3gp', 'video/ogg': 'ogv',
+    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/opus': 'opus',
+    'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/webm': 'weba',
+  };
+  async function addFromUrl() {
+    const input = $('url-in'), btn = $('url-go');
+    const raw = input.value.trim();
+    if (!raw) return;
+    let u;
+    try { u = new URL(raw); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { toast('Это не похоже на ссылку (нужна вида https://…)'); return; }
+    btn.disabled = true; const was = btn.textContent; btn.textContent = 'Загружаю…';
+    try {
+      const res = await fetch(u.href);
+      if (!res.ok) throw new Error('status:' + res.status);
+      const blob = await res.blob();
+      const urlExt = extOf(u.pathname);
+      const ext = KIND[urlExt] ? urlExt : (MIME_EXT[blob.type] || '');
+      if (!ext) throw new Error('kind');
+      const base = (u.pathname.split('/').filter(Boolean).pop() || 'video').replace(/\.[a-z0-9]+$/i, '') || 'video';
+      addFiles([new File([blob], `${base}.${ext}`, { type: blob.type })]);
+      input.value = '';
+      toast('Добавлено по ссылке');
+    } catch (e) {
+      if (e && e.message === 'kind') toast('Не разобрал, что за файл по этой ссылке. Скачайте его и перетащите сюда.');
+      else if (e && /^status:/.test(e.message)) toast(`Хост ответил ошибкой (${e.message.slice(7)}).`);
+      else toast('Не удалось загрузить: хост не отдаёт файл напрямую (блокирует CORS) или ссылка недоступна.');
+    } finally {
+      btn.disabled = false; btn.textContent = was;
+    }
+  }
+  $('url-go').addEventListener('click', addFromUrl);
+  $('url-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFromUrl(); } });
 
   // ---------- Images ----------
   // Returns { src: drawable, w, h, done() }
