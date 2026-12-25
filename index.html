@@ -6186,6 +6186,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       if (!dur) return null;
       est = dur * L.kbps * 125;
     } else {
+      if (opts.vlimit) return Math.min(it.file.size, opts.vlimit * 1024 * 1024 * 0.95); // this mode fills the limit, whatever the clip
       if (!dur) return null;
       let w = it.vw, h = it.vh;
       const audio = opts.mute ? 0 : Math.min(128000, L.kbps * 1000);
@@ -6872,6 +6873,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         if (['heic', 'heif', 'tif', 'tiff'].includes(ext)) { const d = await decodeImage(blob instanceof File ? blob : new File([blob], name), ext); const c = drawImage(d, false, 2400); d.done(); src = await canvasBlob(c, 'image/png'); }
         if (token !== vw.token) return;
         if (opt.before) return viewCompare(opt.before, src, opt);
+        if (ext === 'svg') src = await svgSized(blob);
         st.innerHTML = ''; const img = new Image(); img.alt = name; img.src = vurl(src); st.appendChild(img);
         await img.decode().catch(() => {});
         $('view-sub').textContent = `${img.naturalWidth}×${img.naturalHeight} px · ${fmtSize(blob.size)}`;
@@ -6891,7 +6893,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         const io = new IntersectionObserver(es => es.forEach(async e => {
           if (!e.isIntersecting || e.target.dataset.done) return; e.target.dataset.done = '1'; io.unobserve(e.target);
           const pg = await doc.getPage(+e.target.dataset.n), vp1 = pg.getViewport({ scale: 1 }), k = w / vp1.width, vp = pg.getViewport({ scale: k * dpr });
-          const c = e.target; c.width = vp.width; c.height = vp.height;
+          const c = e.target; c.width = vp.width; c.height = vp.height; c.style.aspectRatio = `${vp1.width} / ${vp1.height}`; // pages may differ in size
           const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
           await pg.render({ canvasContext: g, viewport: vp }).promise.catch(() => {});
         }), { root: st, rootMargin: '600px' });
@@ -6899,21 +6901,23 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         for (let n = 1; n <= Math.min(doc.numPages, 300); n++) { const c = document.createElement('canvas'); c.dataset.n = n; c.style.width = `${w}px`; c.style.aspectRatio = `${r1.width} / ${r1.height}`; box.appendChild(c); io.observe(c); }
       } else if (kind === 'docx') {
         await need('mammoth');
-        const r = await window.mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
+        const { html } = await toHtml({ kind: 'docx', file: blob instanceof File ? blob : new File([blob], name) });
         if (token !== vw.token) return;
-        st.className = 'view-stage top'; st.innerHTML = `<div class="paper">${sanitize(r.value).body.innerHTML}</div>`;
+        st.className = 'view-stage top'; st.innerHTML = `<div class="paper">${sanitize(html).body.innerHTML}</div>`;
       } else if (kind === 'md' || kind === 'html') {
-        let html = await blob.text();
+        let html = await readText(blob);
         if (kind === 'md') { await need('marked'); html = window.marked.parse(html); }
         st.className = 'view-stage top'; st.innerHTML = `<div class="paper">${sanitize(html).body.innerHTML}</div>`;
       } else if (kind === 'sheet') {
         await need('xlsx');
-        const wb = window.XLSX.read(await blob.arrayBuffer(), { type: 'array' }), sh = wb.Sheets[wb.SheetNames[0]];
+        const wb = await readWorkbook({ file: blob, ext, kind }), names = wb.SheetNames;
         if (token !== vw.token) return;
-        $('view-sub').textContent = `${wb.SheetNames.length > 1 ? `лист «${wb.SheetNames[0]}» из ${wb.SheetNames.length} · ` : ''}${fmtSize(blob.size)}`;
-        st.className = 'view-stage top'; st.innerHTML = `<div class="sheet-view">${sanitize(window.XLSX.utils.sheet_to_html(sh, { header: '', footer: '' })).body.innerHTML}</div>`;
+        $('view-sub').textContent = `${names.length > 1 ? `листов: ${names.length} · ` : ''}${fmtSize(blob.size)}`;
+        let left = 3000; // rows shown: a huge table would freeze the page
+        const part = n => { const rows = sheetRows(wb.Sheets[n]), show = rows.slice(0, Math.max(0, left)); left -= show.length; return (names.length > 1 ? `<h2>${esc(n)}</h2>` : '') + htmlTable(show) + (show.length < rows.length ? `<p>Показаны первые ${show.length} строк из ${rows.length}.</p>` : ''); };
+        st.className = 'view-stage top'; st.innerHTML = `<div class="sheet-view">${names.slice(0, 20).map(part).join('')}</div>`;
       } else if (kind === 'txt' || kind === 'json') {
-        let t = await blob.text();
+        let t = await readText(blob);
         if (kind === 'json') { try { t = JSON.stringify(JSON.parse(t), null, 2); } catch {} }
         if (t.length > 400000) t = t.slice(0, 400000) + '\n…';
         st.className = 'view-stage top'; const d = document.createElement('div'); d.className = 'paper plain'; d.textContent = t; st.innerHTML = ''; st.appendChild(d);
