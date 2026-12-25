@@ -363,6 +363,16 @@ body:has(.picker:not([hidden])) { overflow: hidden; }
 .render-host .sheet table { font-size: 11px; width: 100%; }
 .render-host pre { white-space: pre-wrap; word-break: break-word; font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
 .render-host h1, .render-host h2, .render-host h3 { line-height: 1.25; }
+/* the sheet for a real-text PDF: the browser lays the text out in exactly the font that goes into the file */
+.render-host.vec { padding: 0; }
+.render-host.vec, .render-host.vec * { font-family: "Fmt Sans" !important; font-kerning: none !important; font-variant-ligatures: none !important; font-feature-settings: normal !important; letter-spacing: 0 !important; word-spacing: 0 !important; text-transform: none !important; text-align: start; }
+.render-host.vec pre, .render-host.vec pre *, .render-host.vec code, .render-host.vec kbd { font-family: "Fmt Mono" !important; }
+.render-host.vec li { list-style: none; }
+.render-host td > :first-child, .render-host th > :first-child { margin-top: 0; }
+.render-host td > :last-child, .render-host th > :last-child { margin-bottom: 0; }
+.render-host.vec blockquote { margin-inline: 0; padding-left: 16px; border-left: 3px solid #c9ced6; }
+.render-host.vec td, .render-host.vec th { overflow-wrap: anywhere; vertical-align: top; }
+.render-host.vec pre, .render-host.vec p, .render-host.vec h1, .render-host.vec h2, .render-host.vec h3 { overflow-wrap: anywhere; }
 .foot { color: var(--muted); font-size: 13px; text-align: center; padding-top: 8px; }
 
 /* Hints */
@@ -1348,10 +1358,15 @@ details.more-help[open] { display: grid; gap: 8px; }
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200);
   }
   async function readText(file) {
-    const buf = await file.arrayBuffer();
+    const buf = await file.arrayBuffer(), h = new Uint8Array(buf, 0, Math.min(200, buf.byteLength));
+    // «Юникод» from Windows Notepad is UTF-16: it has a mark at the start, and without one every second byte of plain text is zero
+    const zero = odd => h.length > 7 && h.filter((b, i) => i % 2 === odd && b === 0).length > h.length / 5;
+    if ((h[0] === 0xff && h[1] === 0xfe) || zero(1)) return new TextDecoder('utf-16le').decode(buf).replace(/^\uFEFF/, '');
+    if ((h[0] === 0xfe && h[1] === 0xff) || zero(0)) return new TextDecoder('utf-16be').decode(buf).replace(/^\uFEFF/, '');
     try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
     catch { return new TextDecoder('windows-1251').decode(buf); }
   }
+  const noCtl = t => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''); // characters a Word file can't hold: it wouldn't open
   const textBlob = (s, type) => new Blob([s], { type: type + ';charset=utf-8' });
   const canvasBlob = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Браузер не смог сохранить картинку.')), type, q));
   const tick = () => new Promise(r => setTimeout(r, 0));
@@ -3583,10 +3598,47 @@ details.more-help[open] { display: grid; gap: 8px; }
     const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;  // .xls is left alone: real ones are sometimes HTML or plain text inside
     if (!bytes.length) throw new Error('Файл пустой.');
     if (['xlsx', 'xlsm', 'ods', 'numbers'].includes(item.ext) && !zip) throw new Error('Файл таблицы повреждён: внутри нет данных Excel.');
-    return X.read(bytes, { type: 'array', cellDates: true });
+    return X.read(bytes, { type: 'array', cellDates: true, cellNF: true });
   }
   function flat(v) { return v !== null && typeof v === 'object' ? JSON.stringify(v) : v; }
-  function sheetRows(ws) { return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }); }
+  // How a cell reads in Russian Excel: 31.12.2026, 1 234,50. sep is the decimal sign; plain = no spaces between thousands, for CSV
+  function cellText(c, dec = ',', plain = false) {
+    if (!c || c.v == null || c.t === 'z') return '';
+    if (c.t === 'e') return c.w || '#ОШИБКА';
+    if (c.t === 'b') return c.v ? 'ИСТИНА' : 'ЛОЖЬ';
+    if (c.v instanceof Date || c.t === 'd') return dateText(c.v instanceof Date ? c.v : new Date(c.v));
+    if (c.t === 'n') {
+      const fmt = String(c.z || '');
+      if (/%/.test(fmt)) return numText(c.v * 100, (/0[.,](0+)/.exec(fmt) || ['', ''])[1].length, dec, true) + '%';
+      const d = plain ? null : (/0[.,](0+)/.exec(fmt) || [])[1];
+      return numText(c.v, d ? d.length : null, dec, plain || !/[#0][ ,]##?0/.test(fmt));
+    }
+    return String(c.v);
+  }
+  function numText(v, digits, dec, plain) {
+    let t = digits == null ? String(+(+v).toPrecision(15)) : (+v).toFixed(digits);
+    if (/e/i.test(t)) return t.replace('.', dec);
+    let [a, b] = t.split('.');
+    if (!plain) a = a.replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+    return b ? a + dec + b : a;
+  }
+  // SheetJS shifts dates by seconds in time zones that changed their clocks a century ago (Moscow is one), so they are rounded to a minute
+  function dateText(d, iso) {
+    const t = new Date(Math.round(d.getTime() / 60000) * 60000), p = n => String(n).padStart(2, '0');
+    const Y = t.getFullYear(), M = p(t.getMonth() + 1), D = p(t.getDate()), hm = t.getHours() || t.getMinutes() ? `${p(t.getHours())}:${p(t.getMinutes())}` : '';
+    if (Y < 1901) return hm || '00:00'; // a time without a date
+    return iso ? `${Y}-${M}-${D}${hm ? `T${hm}:00` : ''}` : `${D}.${M}.${Y}${hm ? ' ' + hm : ''}`;
+  }
+  function sheetGrid(ws, cell) {
+    if (!ws['!ref']) return [];
+    const X = window.XLSX.utils, R = X.decode_range(ws['!ref']), rows = [];
+    for (let i = R.s.r; i <= R.e.r; i++) { const row = []; for (let j = R.s.c; j <= R.e.c; j++) row.push(cell(ws[X.encode_cell({ r: i, c: j })])); rows.push(row); }
+    // Files often claim thousands of empty rows and columns after the data
+    while (rows.length && rows[rows.length - 1].every(v => v === '')) rows.pop();
+    let w = 0; rows.forEach(q => { for (let j = q.length; j > w; j--) if (q[j - 1] !== '') { w = j; break; } });
+    return rows.map(q => q.slice(0, w));
+  }
+  const sheetRows = ws => sheetGrid(ws, c => cellText(c));
   function mdTable(rows) {
     if (!rows.length) return '_пусто_\n';
     const width = Math.max(...rows.map(r => r.length));
@@ -3598,6 +3650,10 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (!rows.length) return '<p><em>Пусто</em></p>';
     const [head, ...body] = rows;
     return `<table><thead><tr>${head.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${head.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function csvOf(ws, FS) {
+    const dec = FS === ',' ? '.' : ',', q = v => v.includes(FS) || /["\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    return sheetGrid(ws, c => cellText(c, dec, true)).filter(row => row.some(v => v !== '')).map(row => row.map(q).join(FS)).join('\r\n') + '\r\n';
   }
   async function convertSheet(item, target) {
     const wb = await readWorkbook(item);
@@ -3611,10 +3667,10 @@ details.more-help[open] { display: grid; gap: 8px; }
     }
     if (target === 'csv') {
       const FS = opts.sep === 'tab' ? '\t' : opts.sep;
-      return names.map(n => ({ name: multi ? `${base}-${n}.csv` : `${base}.csv`, blob: textBlob('﻿' + X.utils.sheet_to_csv(wb.Sheets[n], { FS, blankrows: false }), 'text/csv') }));
+      return names.map(n => ({ name: multi ? `${base}-${n}.csv` : `${base}.csv`, blob: textBlob('\uFEFF' + csvOf(wb.Sheets[n], FS), 'text/csv') }));
     }
     if (target === 'json') {
-      const one = n => X.utils.sheet_to_json(wb.Sheets[n], { defval: '' });
+      const one = n => X.utils.sheet_to_json(wb.Sheets[n], { defval: '' }).map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v instanceof Date ? dateText(v, true) : v])));
       const data = multi ? Object.fromEntries(names.map(n => [n, one(n)])) : one(names[0]);
       return [{ name: `${base}.json`, blob: textBlob(JSON.stringify(data, null, 2), 'application/json') }];
     }
@@ -3646,13 +3702,24 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     });
     return doc;
   }
+  // Word keeps some pictures as TIFF, which browsers don't show: they become PNG. Old vector clips (EMF, WMF) can't be read here and are left out
+  async function showablePics(html) {
+    if (!/data:image\/(tiff|x-emf|x-wmf|emf|wmf)/i.test(html)) return html;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    for (const im of doc.querySelectorAll('img[src^="data:image/"]')) {
+      const kind = (/^data:image\/([\w-]+)/.exec(im.getAttribute('src')) || [])[1];
+      if (!/tiff|emf|wmf/i.test(kind)) continue;
+      try { const d = (await tiffPages(await (await fetch(im.getAttribute('src'))).blob(), 1))[0]; im.setAttribute('src', d.src.toDataURL('image/png')); d.done(); } catch (e) { if (e instanceof Stopped) throw e; im.remove(); }
+    }
+    return doc.body.innerHTML;
+  }
   // Source document → { title, html (body fragment), plain (only for .txt) }
   async function toHtml(item) {
     const base = baseOf(item.file.name);
     if (item.kind === 'docx') {
       await need('mammoth');
-      const r = await window.mammoth.convertToHtml({ arrayBuffer: await item.file.arrayBuffer() });
-      return { title: base, html: r.value };
+      const r = await window.mammoth.convertToHtml({ arrayBuffer: await item.file.arrayBuffer() }, { styleMap: ["p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h2:fresh", "p[style-name='Название'] => h1:fresh", "p[style-name='Подзаголовок'] => h2:fresh", 'u => u', 'strike => s'] });
+      return { title: base, html: await showablePics(r.value) };
     }
     const text = await readText(item.file);
     if (item.kind === 'md') { await need('marked'); return { title: base, html: window.marked.parse(text, { gfm: true }) }; }
@@ -3675,9 +3742,187 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     await need('turndown');
     const td = new window.TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*' });
     if (window.turndownPluginGfm) td.use(window.turndownPluginGfm.gfm);
-    return td.turndown(sanitize(fragment).body.innerHTML).trim() + '\n';
+    const body = sanitize(fragment).body;
+    // Markdown tables need a heading row and one line per cell; tables from Word have neither
+    body.querySelectorAll('table').forEach(t => {
+      t.querySelectorAll('td p, th p, td div, th div').forEach(p => { if (p.nextElementSibling) p.append(' '); p.replaceWith(...p.childNodes); });
+      const first = t.querySelector('tr');
+      if (first && !first.querySelector('th')) [...first.children].forEach(td => { const th = document.createElement('th'); th.append(...td.childNodes); td.replaceWith(th); });
+    });
+    return td.turndown(body.innerHTML).trim() + '\n';
+  }
+  // ---------- Documents to PDF with real text ----------
+  // The browser lays the document out on a hidden sheet in a font we also put into the file, then every line of text, border,
+  // fill and picture is written to the PDF at the same place. So the text can be selected, searched and copied, stays sharp
+  // at any zoom, and the file is small. Words the font has no letters for (emoji, hieroglyphs) go in as small pictures
+  const PDF_FONTS = { r: ['noto-sans@0.4.2/400Regular/NotoSans_400Regular.ttf', 'Fmt Sans', 'normal', '400'], b: ['noto-sans@0.4.2/700Bold/NotoSans_700Bold.ttf', 'Fmt Sans', 'normal', '700'], i: ['noto-sans@0.4.2/400Regular_Italic/NotoSans_400Regular_Italic.ttf', 'Fmt Sans', 'italic', '400'], z: ['noto-sans@0.4.2/700Bold_Italic/NotoSans_700Bold_Italic.ttf', 'Fmt Sans', 'italic', '700'], m: ['noto-sans-mono@0.4.2/400Regular/NotoSansMono_400Regular.ttf', 'Fmt Mono', 'normal', '400'] };
+  const pdfFonts = {};
+  function pdfFont(k) {
+    if (!pdfFonts[k]) {
+      const [path, family, style, weight] = PDF_FONTS[k];
+      pdfFonts[k] = fromCdn('@expo-google-fonts/' + path, u => fetch(u).then(r => { if (!r.ok) throw new Error(LOAD_ERR); return r.arrayBuffer(); })).then(async buf => {
+        document.fonts.add(await new FontFace(family, buf.slice(0), { style, weight }).load());
+        const u = new Uint8Array(buf); let bin = '';
+        for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+        return bin;
+      }).catch(e => { delete pdfFonts[k]; throw e; });
+    }
+    return pdfFonts[k];
   }
   async function htmlToPdf(fragment, item) {
+    try { return await htmlToTextPdf(fragment, item); }
+    catch (e) {
+      if (e instanceof Stopped || stopRequested) throw new Stopped();
+      console.warn('text pdf', e); // no fonts (offline) or something unusual inside: pages as pictures, as a last resort
+      return htmlToPdfPicture(fragment, item);
+    }
+  }
+  async function htmlToTextPdf(fragment, item) {
+    await need('jspdf');
+    const host = document.createElement('div'); host.className = 'render-host vec';
+    const body = sanitize(fragment).body;
+    body.querySelectorAll('svg').forEach(v => { const im = document.createElement('img'), r = [v.getAttribute('width'), v.getAttribute('height')]; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(v)); if (+r[0]) im.width = +r[0]; if (+r[1]) im.height = +r[1]; v.replaceWith(im); });
+    host.innerHTML = body.innerHTML;
+    document.body.appendChild(host);
+    try {
+      await pdfFont('r');
+      const has = sel => !!host.querySelector(sel), css = e => getComputedStyle(e);
+      const els = [...host.querySelectorAll('*')];
+      const heavy = e => +css(e).fontWeight >= 600, slant = e => css(e).fontStyle !== 'normal';
+      const used = new Set(['r']);
+      if (has('pre,code,kbd')) used.add('m');
+      els.forEach(e => { const b = heavy(e), i = slant(e); if (b || i) used.add(b && i ? 'z' : b ? 'b' : 'i'); });
+      const bins = Object.fromEntries(await Promise.all([...used].map(async k => [k, await pdfFont(k)])));
+      await Promise.all([...host.querySelectorAll('img')].map(im => { im.loading = 'eager'; return im.complete ? 0 : withTimeout(new Promise(r => { im.onload = im.onerror = r; }), 15000, 'img').catch(() => {}); }));
+      await document.fonts.ready;
+      // The page: A4, turned on its side for wide tables, and made "bigger" (the text gets smaller) when even that is not enough
+      const cols = Math.max(0, ...[...host.querySelectorAll('.sheet tr:first-child')].map(tr => tr.children.length));
+      const M0 = 60; let W = 794, land = cols > 7;
+      const fit = w => { host.style.width = w - 2 * M0 + 'px'; return Math.max(host.scrollWidth, ...[...host.querySelectorAll('table')].map(t => t.getBoundingClientRect().width)) + 2 * M0; };
+      let wide = fit(land ? 1123 : 794);
+      if (!land && wide > 800) { land = true; wide = fit(1123); }
+      W = land ? 1123 : 794;
+      if (wide > W + 6) { W = Math.min(3200, Math.ceil(wide)); fit(W); }
+      // narrow columns squeeze words into letters: more room is given until words fit
+      for (let n = 0; n < 4 && cols && W < 2600; n++) {
+        const broken = [...host.querySelectorAll('.sheet td,.sheet th')].slice(0, 400).some(c => { const t = c.textContent.trim(); return t && !/\s/.test(t) && t.length < 24 && c.clientHeight > parseFloat(css(c).lineHeight) * 1.9; });
+        if (!broken) break;
+        land = true; W = Math.max(1123, Math.round(W * 1.25)); fit(W);
+      }
+      const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: land ? 'l' : 'p', compress: true });
+      const PW = pdf.internal.pageSize.getWidth(), PH = pdf.internal.pageSize.getHeight(), k = PW / W, H = PH / k, M = M0, CH = H - 2 * M;
+      host.querySelectorAll('img').forEach(im => { im.style.maxHeight = CH - 8 + 'px'; });
+      for (const [key, bin] of Object.entries(bins)) { pdf.addFileToVFS(key + '.ttf', bin); pdf.addFont(key + '.ttf', key, 'normal', undefined, 'Identity-H'); }
+      const glyph = {}; for (const key of used) { pdf.setFont(key, 'normal'); glyph[key] = pdf.getFont().metadata; }
+      const known = (key, t) => { for (const ch of t) { const c = ch.codePointAt(0); if (c > 0xffff || (c > 32 && c !== 0xa0 && c !== 0xad && !glyph[key].characterToGlyph(c))) return false; } return true; };
+      const O = host.getBoundingClientRect(), box = q => ({ x: q.left - O.left, y: q.top - O.top, w: q.width, h: q.height });
+      const rgb = v => { const m = /rgba?\(([^)]+)\)/.exec(v); if (!m) return null; const p = m[1].split(/[,/ ]+/).filter(Boolean).map(Number), a = p.length > 3 ? p[3] : 1; return a < 0.02 ? null : p.slice(0, 3).map(c => Math.round(c * a + 255 * (1 - a))); };
+
+      // 1. Everything to draw, measured once
+      const fills = [], lines = [], pics = [], texts = [], ends = [];
+      for (const e of els) {
+        const cs = css(e), b = box(e.getBoundingClientRect());
+        if (!b.w || !b.h || cs.visibility === 'hidden') continue;
+        if (e.tagName === 'IMG') { if (e.naturalWidth) pics.push({ ...b, e }); ends.push(b.y + b.h); continue; }
+        const bg = rgb(cs.backgroundColor); if (bg && bg.some(c => c < 255)) fills.push({ ...b, c: bg });
+        if (e.tagName === 'HR') { fills.push({ x: b.x, y: b.y + b.h / 2, w: b.w, h: 1, c: [191, 197, 206] }); ends.push(b.y + b.h); continue; }
+        for (const [side, x, y, w, h] of [['Top', 0, 0, 1, 0], ['Bottom', 0, 1, 1, 0], ['Left', 0, 0, 0, 1], ['Right', 1, 0, 0, 1]]) {
+          const t = parseFloat(cs[`border${side}Width`]), c = t && cs[`border${side}Style`] !== 'none' && rgb(cs[`border${side}Color`]);
+          if (c) lines.push({ x: b.x + b.w * x, y: b.y + b.h * y, w: b.w * w, h: b.h * h, t, c });
+        }
+        if (/^(P|LI|H[1-6]|TR|BLOCKQUOTE|PRE|TABLE|DT|DD|FIGURE|DIV)$/.test(e.tagName)) ends.push(b.y + b.h);
+      }
+      const range = document.createRange(), walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      let count = 0;
+      for (let n; (n = walker.nextNode());) {
+        const el = n.parentElement, cs = css(el), pre = /^pre/.test(cs.whiteSpace), size = parseFloat(cs.fontSize);
+        if (cs.visibility === 'hidden' || !n.data.trim()) continue;
+        if (++count % 400 === 0) { if (stopRequested) throw new Stopped(); await tick(); }
+        const mono = !!el.closest('pre,code,kbd'), b = heavy(el), i = slant(el), key = mono ? 'm' : b && i ? 'z' : b ? 'b' : i ? 'i' : 'r';
+        const a = el.closest('a[href]'), url = a && /^(https?|mailto):/i.test(a.getAttribute('href')) ? a.getAttribute('href') : null;
+        const base = { key, size, c: rgb(cs.color) || [0, 0, 0], url, under: !!el.closest('u,ins') || !!url, strike: !!el.closest('s,del,strike') };
+        let run = null; const cell = !!el.closest('table');
+        const put = (from, to) => {
+          range.setStart(n, from); range.setEnd(n, to);
+          const rs = [...range.getClientRects()].filter(q => q.width > 0);
+          if (!rs.length) return;
+          if (rs.length > 1 && to - from > 1 && Math.abs(rs[0].top - rs[rs.length - 1].top) > 2) { const mid = (from + to) >> 1; put(from, mid); put(mid, to); return; } // a word broken over lines
+          const q = box(rs[0]), t = pre ? n.data.slice(from, to).replace(/[\r\n]/g, '').replace(/\t/g, '    ') : n.data.slice(from, to).replace(/\s+/g, ' ');
+          const ok = known(key, t);
+          if (ok && run && !run.pic && Math.abs(run.y - q.y) < 1 && Math.abs(run.x + run.w - q.x) < 0.75) { run.t += t; run.w = q.x + q.w - run.x; return; }
+          run = { ...base, ...q, t, pic: !ok, el }; texts.push(run);
+          if (!cell) ends.push(q.y + q.h + 1);
+        };
+        for (const m of n.data.matchAll(/\s*\S+\s?/g)) put(m.index, m.index + m[0].length);
+      }
+      // Bullets and numbers of lists: browsers don't give their place, so they are put to the left of the first line of the item
+      for (const li of host.querySelectorAll('li')) {
+        const first = texts.find(t => li.contains(t.el)), par = li.parentElement;
+        if (!first || (first.el.closest('li') !== li)) continue;
+        const num = par && par.tagName === 'OL' ? (li.value > 0 && li.hasAttribute('value') ? li.value : (+par.getAttribute('start') || 1) + [...par.children].filter(x => x.tagName === 'LI').indexOf(li)) + '.' : '•';
+        texts.push({ ...first, url: null, under: false, strike: false, pic: false, key: 'r', t: num, right: box(li.getBoundingClientRect()).x - 6, w: 0 });
+      }
+      // 2. Page breaks: after a line, a row or a picture, never through them
+      const total = Math.ceil(host.scrollHeight), cuts = [...new Set(ends.map(Math.ceil))].filter(v => v > 0).sort((x, y) => x - y), pages = [];
+      const whole = [...host.querySelectorAll('h1,h2,h3,h4')].map(h => box(h.getBoundingClientRect())); // a heading doesn't stay alone at the bottom
+      for (let a = 0; a < total;) {
+        let b = Math.min(total, a + CH);
+        if (b < total) {
+          let ok = cuts.filter(v => v > a + CH * 0.4 && v <= a + CH);
+          const kept = ok.filter(v => !whole.some(h => v >= h.y + h.h - 2 && v < h.y + h.h + 30));
+          if (kept.length) ok = kept;
+          if (ok.length) b = ok[ok.length - 1];
+        }
+        pages.push([a, b]); a = b;
+      }
+      if (!pages.length) pages.push([0, 1]);
+      // 3. Drawing
+      const alias = new Map();
+      const picData = e => {
+        if (alias.has(e.src)) return alias.get(e.src);
+        const s = Math.min(1, 2200 / Math.max(e.naturalWidth, e.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round((e.naturalWidth || e.width) * s)); c.height = Math.max(1, Math.round((e.naturalHeight || e.height) * s));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(e, 0, 0, c.width, c.height);
+        const png = /^data:image\/(png|gif|svg)/.test(e.src) && c.width * c.height < 5e5, v = { d: c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9), t: png ? 'PNG' : 'JPEG', n: 'p' + alias.size };
+        if (/^data:image\/(png|gif|svg)/.test(e.src) && !png) { const p2 = c.toDataURL('image/png'); if (p2.length < v.d.length) Object.assign(v, { d: p2, t: 'PNG' }); }
+        alias.set(e.src, v); return v;
+      };
+      const wordPic = t => {
+        const S = 4, c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(t.w * S)); c.height = Math.max(1, Math.ceil(t.h * S));
+        const g = c.getContext('2d'); g.scale(S, S); g.fillStyle = `rgb(${t.c})`; g.font = `${/[bz]/.test(t.key) ? 700 : 400} ${t.size}px "Fmt Sans", system-ui, sans-serif`; g.textBaseline = 'alphabetic'; g.fillText(t.t, 0, t.h * 0.785);
+        return c.toDataURL('image/png');
+      };
+      let lastFont = '', lastSize = 0, lastCol = '';
+      const sorted = texts.sort((x, y) => x.y - y.y);
+      for (const [n, [a, b]] of pages.entries()) {
+        if (stopRequested) throw new Stopped();
+        if (n) { pdf.addPage('a4', land ? 'l' : 'p'); lastFont = ''; lastCol = ''; }
+        const X = x => (x + M) * k, Y = y => (y - a + M) * k, seen = q => q.y + q.h > a + 0.5 && q.y < b - 0.5;
+        for (const f of fills) if (seen(f)) { const y0 = Math.max(a, f.y), y1 = Math.min(b, f.y + f.h); pdf.setFillColor(...f.c); pdf.rect(X(f.x), Y(y0), f.w * k, (y1 - y0) * k, 'F'); }
+        for (const l of lines) {
+          if (l.y + l.h < a - 0.5 || l.y > b + 0.5 || (!l.h && n && l.y < a + 0.5 && l.y < a)) continue;
+          const y0 = Math.max(a, l.y), y1 = Math.min(b, l.y + l.h);
+          pdf.setDrawColor(...l.c); pdf.setLineWidth(Math.max(0.4, l.t * k * 0.8)); pdf.line(X(l.x), Y(y0), X(l.x + l.w), Y(l.h ? y1 : y0));
+        }
+        for (const p of pics) { const mid = p.y + p.h / 2; if (mid >= a && mid < b) { const v = picData(p.e); pdf.addImage(v.d, v.t, X(p.x), Y(p.y), p.w * k, p.h * k, v.n, 'FAST'); } }
+        for (const t of sorted) {
+          const mid = t.y + t.h / 2; if (mid < a || mid >= b) continue;
+          if (t.pic) { pdf.addImage(wordPic(t), 'PNG', X(t.x), Y(t.y), t.w * k, t.h * k, undefined, 'FAST'); continue; }
+          if (t.key !== lastFont) { pdf.setFont(t.key, 'normal'); lastFont = t.key; lastSize = 0; }
+          if (t.size !== lastSize) { pdf.setFontSize(t.size * k); lastSize = t.size; }
+          const col = t.c.join(); if (col !== lastCol) { pdf.setTextColor(...t.c); lastCol = col; }
+          const by = t.y + t.size * 1.069 + (t.h - t.size * 1.362) / 2; // the font's own ascent and full height
+          if (t.right != null) { pdf.text(t.t, X(t.right), Y(by), { align: 'right' }); continue; }
+          pdf.text(t.t, X(t.x), Y(by));
+          if (t.under || t.strike) { pdf.setDrawColor(...t.c); pdf.setLineWidth(Math.max(0.3, t.size * k * 0.05)); const ly = by + (t.strike ? -t.size * 0.28 : t.size * 0.12); pdf.line(X(t.x), Y(ly), X(t.x + t.w), Y(ly)); }
+          if (t.url) pdf.link(X(t.x), Y(t.y), t.w * k, t.h * k, { url: t.url });
+        }
+        if (n % 5 === 4) { setNote(item, `страница ${n + 1} из ${pages.length}`); await tick(); }
+      }
+      return pdf.output('blob');
+    } finally { host.remove(); }
+  }
+  async function htmlToPdfPicture(fragment, item) {
     await Promise.all([need('html2canvas'), need('jspdf')]);
     const host = document.createElement('div');
     host.className = 'render-host';
@@ -3769,14 +4014,14 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const src = plain != null ? null : sanitize(fragment).body;
     const pics = src ? await docxPictures(src) : new Map();
     if (plain != null) {
-      plain.replace(/\r\n?/g, '\n').split('\n').forEach(line => out.push(para([new D.TextRun(line)])));
+      plain.replace(/\r\n?/g, '\n').split('\n').forEach(line => out.push(para([new D.TextRun(noCtl(line))])));
     } else {
       const INLINE = new Set(['A', 'ABBR', 'B', 'BR', 'CODE', 'EM', 'I', 'KBD', 'MARK', 'S', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'U', 'DEL', 'INS', 'STRIKE', 'Q', 'CITE', 'TIME', 'LABEL', 'FONT', 'IMG']);
       const runs = (node, st = {}) => {
         const r = [];
         node.childNodes.forEach(ch => {
           if (ch.nodeType === 3) {
-            const text = ch.textContent.replace(/\s+/g, ' ');
+            const text = noCtl(ch.textContent).replace(/\s+/g, ' ');
             if (text.trim() || (text && r.length)) r.push(new D.TextRun({ text, bold: st.b, italics: st.i, underline: st.u ? {} : undefined, strike: st.s, font: st.code ? 'Consolas' : undefined, superScript: st.sup, subScript: st.sub, style: st.link ? 'Hyperlink' : undefined }));
             return;
           }
@@ -3809,16 +4054,26 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         return r;
       };
       const isInline = n => n.nodeType === 3 || (n.nodeType === 1 && INLINE.has(n.tagName));
-      const list = (el, ordered, level) => {
+      let lists = 0; // every numbered list starts from 1 again
+      const list = (el, ordered, level, inst = ++lists) => {
         [...el.children].filter(li => li.tagName === 'LI').forEach(li => {
           const inline = document.createElement('div');
           const nested = [];
           li.childNodes.forEach(n => (n.nodeType === 1 && (n.tagName === 'UL' || n.tagName === 'OL')) ? nested.push(n) : inline.appendChild(n.cloneNode(true)));
           inline.querySelectorAll('p').forEach(p => { p.after(document.createElement('br')); p.replaceWith(...p.childNodes); });
           const lv = Math.min(level, 5);
-          out.push(para(runs(inline), ordered ? { numbering: { reference: 'num', level: lv } } : { bullet: { level: lv } }));
-          nested.forEach(nl => list(nl, nl.tagName === 'OL', level + 1));
+          out.push(para(runs(inline), ordered ? { numbering: { reference: 'num', level: lv, instance: inst } } : { bullet: { level: lv } }));
+          nested.forEach(nl => list(nl, nl.tagName === 'OL', level + 1, nl.tagName === 'OL' && ordered ? inst : undefined));
         });
+      };
+      // A cell may hold several paragraphs, lists and pictures of its own
+      const cellBlocks = c => {
+        const st = c.tagName === 'TH' ? { b: true } : {};
+        if ([...c.childNodes].every(isInline)) return [para(runs(c, st))];
+        const before = out.splice(0); walk(c, { st });
+        const got = out.splice(0); out.push(...before);
+        if (!got.length || !(got[got.length - 1] instanceof D.Paragraph)) got.push(para([])); // Word requires a paragraph at the end of a cell
+        return got;
       };
       const table = el => {
         const rows = [...el.querySelectorAll('tr')].filter(tr => tr.closest('table') === el)
@@ -3829,9 +4084,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           width: { size: 100, type: D.WidthType.PERCENTAGE },
           rows: rows.map(cells => new D.TableRow({
             children: cells.map(c => new D.TableCell({
-              columnSpan: +c.getAttribute('colspan') || undefined,
+              columnSpan: +c.getAttribute('colspan') || undefined, rowSpan: +c.getAttribute('rowspan') || undefined,
               shading: c.tagName === 'TH' ? { fill: 'F2F4F7', type: D.ShadingType.CLEAR, color: 'auto' } : undefined,
-              children: [para(c.tagName === 'TH' ? runs(c, { b: true }) : runs(c))],
+              children: cellBlocks(c),
             })),
           })),
         }));
@@ -3843,7 +4098,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         const flush = () => {
           if (pending.some(n => n.textContent.trim())) {
             const box = document.createElement('div'); pending.forEach(n => box.appendChild(n.cloneNode(true)));
-            out.push(para(runs(box), indent));
+            out.push(para(runs(box, ctx.st), indent));
           }
           pending = [];
         };
@@ -3853,9 +4108,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           if (n.nodeType !== 1) return;
           const t = n.tagName;
           if (/^H[1-6]$/.test(t)) out.push(para(runs(n), { heading: D.HeadingLevel['HEADING_' + t[1]] }));
-          else if (t === 'P') out.push(para(runs(n), indent));
+          else if (t === 'P') out.push(para(runs(n, ctx.st), indent));
           else if (t === 'UL' || t === 'OL') list(n, t === 'OL', 0);
-          else if (t === 'PRE') n.textContent.replace(/\n$/, '').split('\n').forEach(line => out.push(para([new D.TextRun({ text: line, font: 'Consolas', size: 19 })])));
+          else if (t === 'PRE') n.textContent.replace(/\n$/, '').split('\n').forEach(line => out.push(para([new D.TextRun({ text: noCtl(line), font: 'Consolas', size: 19 })])));
           else if (t === 'BLOCKQUOTE') walk(n, { ...ctx, indent: (ctx.indent || 0) + 720 });
           else if (t === 'TABLE') table(n);
           else if (t === 'HR') out.push(para([], { border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: 'BFC5CE', space: 1 } } }));
