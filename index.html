@@ -196,7 +196,7 @@ select { background: var(--sunken); border: 1px solid var(--line); border-radius
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 .url-add { margin: 10px 0 14px; }
 .url-row { display: flex; gap: 8px; }
-.url-row input { flex: 1; }
+.url-row input { flex: 1; min-width: 0; }
 .url-row .btn { flex: none; }
 .field output { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
@@ -531,10 +531,10 @@ details.more-help[open] { display: grid; gap: 8px; }
         <div class="exts" id="exts"></div>
       </label>
 
-      <div class="field url-add">
-        <label for="url-in">Или ссылка на видео/аудио (прямая, с хоста, который разрешает скачивание)</label>
+      <div class="field url-add" id="url-add">
+        <label for="url-in">Или прямая ссылка на видео или аудио</label>
         <div class="url-row">
-          <input type="text" id="url-in" placeholder="https://…/video.mp4" autocomplete="off" spellcheck="false">
+          <input type="text" id="url-in" placeholder="https://…/video.mp4" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false">
           <button class="btn" id="url-go" type="button">Добавить</button>
         </div>
       </div>
@@ -1311,6 +1311,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (kind === 'image' && frames > 1) list.unshift('mp4');
     return list.filter(t => t !== e || keepOwn);
   }
+  // A file taken from a link isn't on the disk yet, so its own format is offered too: it is saved as is
+  const targetsOf = it => targetsFor(it.ext, it.kind, !!it.link, it.frames);
   const DEFAULT = { png: 'jpg', heic: 'jpg', heif: 'jpg', pdf: 'png', csv: 'xlsx', tsv: 'xlsx', json: 'xlsx', md: 'docx', html: 'md', docx: 'pdf', txt: 'docx', mp4: 'mp3', mov: 'mp4', mkv: 'mp4', webm: 'mp4', mp3: 'wav' };
   function defaultTarget(ext, kind) {
     const t = targetsFor(ext, kind);
@@ -1597,6 +1599,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     document.querySelectorAll('[data-for]').forEach(s => { s.hidden = s.dataset.for !== m; });
     setGoLabel();
     $('bulk-wrap').hidden = m !== 'convert';
+    $('url-add').hidden = !['convert', 'compress', 'trim'].includes(m);
     $('drop-title').textContent = m === 'tools' ? (opts.xtool === 'frames' ? (COARSE ? 'Выберите видео' : 'Перетащите видео сюда') : (COARSE ? 'Выберите фото' : 'Перетащите фото сюда')) : m === 'up' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'meta' ? (COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда') : m === 'pdf' ? (COARSE ? 'Выберите PDF или картинки' : 'Перетащите PDF или картинки сюда') : m === 'bg' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'trim' ? (COARSE ? 'Выберите аудио или видео' : 'Перетащите аудио или видео сюда') : COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда';
     $('drop-text').textContent = m === 'tools'
       ? ({ frames: 'Кадры возьмутся равномерно по всему ролику.', collage: 'Несколько фото склеятся в одну картинку.', favicon: 'Из картинки получится набор значков для сайта.' }[opts.xtool] || '')
@@ -1645,7 +1648,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       addFiles(out); toast(`Из ${file.name}: ${files(out.length)} добавлено в очередь`);
     } catch (e) { console.error(e); toast(`Не удалось открыть архив ${file.name}: он повреждён или защищён паролем.`); }
   }
-  function addFiles(list, sample = false) {
+  function addFiles(list, sample = false, link = false) {
     const zips = [...list].filter(f => extOf(f.name) === 'zip');
     zips.forEach(unzipToQueue);
     if (zips.length) list = [...list].filter(f => extOf(f.name) !== 'zip');
@@ -1653,9 +1656,10 @@ details.more-help[open] { display: grid; gap: 8px; }
       let ext = extOf(file.name);
       if (!KIND[ext]) ext = TYPE_EXT[file.type] || ext; // names from the Share menu often come without an extension
       const kind = KIND[ext] || null;
-      const item = { id: ++seq, file, ext, kind, target: kind ? defaultTarget(ext, kind) : null, status: 'ready', note: '', sample, thumb: null };
+      const item = { id: ++seq, file, ext, kind, target: kind ? defaultTarget(ext, kind) : null, status: 'ready', note: '', sample, thumb: null, link };
+      if (link) { const own = normExt(ext); item.target = kind === 'video' ? 'mp3' : targetsOf(item).includes(own) ? own : 'mp3'; }
       if (kind === 'image' && !['heic', 'heif', 'tif', 'tiff'].includes(ext)) item.thumb = URL.createObjectURL(ext === 'svg' && !file.type ? new Blob([file], { type: 'image/svg+xml' }) : file);
-      if (ext === 'gif' || ext === 'webp') frameCount(file, `image/${ext}`).then(n => { if (n < 2) return; item.frames = n; if (!item.touched && ext === 'gif') item.target = 'mp4'; if (!busy) renderQueue(); });
+      if (ext === 'gif' || ext === 'webp') frameCount(file, `image/${ext}`).then(n => { if (n < 2) return; item.frames = n; if (!item.touched && !item.link && ext === 'gif') item.target = 'mp4'; if (!busy) renderQueue(); });
       if (kind === 'video') videoThumb(item);
       if (kind === 'audio') probeAudioDur(item);
       if (kind === 'pdf') probePdf(item);
@@ -1765,7 +1769,7 @@ details.more-help[open] { display: grid; gap: 8px; }
           if (plan.no) status = `<span class="status-warn">${esc(plan.no)}</span>`;
           else right = `<div class="to">${trimBtn}${editBtn}<span class="squeeze">сжать в</span>${chip(LABEL[plan.out], OUT_FAMILY[plan.out])}</div>`;
         } else {
-          const list = targetsFor(it.ext, it.kind, !!tr || trimMode, it.frames);
+          const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link, it.frames);
           if (!list.includes(it.target)) it.target = defaultTarget(it.ext, it.kind);
           if (it.frames > 1 && it.target !== 'mp4' && it.status === 'ready') status = '<span class="status-warn">Возьмётся только первый кадр. Движение сохранится в MP4</span>';
           right = `<div class="to">${trimBtn}${editBtn}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
@@ -1780,7 +1784,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         </li>${it.edit && (trimMode || compress || opts.mode === 'convert') ? trimEditor(it) : ''}${metaMode && metaOk(it) && it.metaOpen ? metaPanel(it) : ''}`;
       }).join('');
     }
-    const union = [...new Set(items.flatMap(it => it.kind ? targetsFor(it.ext, it.kind, false, it.frames) : []))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+    const union = [...new Set(items.flatMap(it => it.kind ? targetsOf(it) : []))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
     $('bulk').innerHTML = '<option value="">—</option>' + union.map(t => `<option value="${t}">${LABEL[t]}</option>`).join('');
     const workable = toolsMode ? items.some(toolOk) : metaMode ? items.some(metaOk) : pdfMode ? items.some(pdfOk) : (bgMode || upMode) ? items.some(bgOk) : trimMode ? items.some(it => it.kind === 'audio' || it.kind === 'video') : compress ? items.some(it => !compressPlan(it).no) : items.some(it => it.kind);
     $('go').disabled = !workable || busy;
@@ -1813,7 +1817,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   $('bulk').addEventListener('change', e => {
     const t = e.target.value; if (!t) return;
     let n = 0;
-    items.forEach(it => { if (it.kind && targetsFor(it.ext, it.kind, false, it.frames).includes(t)) { it.target = t; it.status = 'ready'; it.note = ''; n++; } });
+    items.forEach(it => { if (it.kind && targetsOf(it).includes(t)) { it.target = t; it.status = 'ready'; it.note = ''; n++; } });
     renderQueue();
     const skipped = items.filter(it => it.kind).length - n;
     if (skipped > 0) toast(`${skipped} ${plural(skipped, 'файл нельзя', 'файла нельзя', 'файлов нельзя')} перевести в ${LABEL[t]}, их формат не изменился.`);
@@ -2325,41 +2329,75 @@ details.more-help[open] { display: grid; gap: 8px; }
     toast('Добавлено из буфера обмена');
   });
 
-  // ---------- Input: by URL ----------
-  // Works only for hosts that serve the file with CORS allowed — the browser
-  // itself refuses to hand over bytes from a host that doesn't, and there's
-  // no way around that without a server in between.
+  // ---------- Input: by link ----------
+  // The page downloads the file itself, so the host has to allow it (CORS): without a server there is no way around that
   const MIME_EXT = {
-    'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv',
-    'video/mp2t': 'ts', 'video/3gpp': '3gp', 'video/ogg': 'ogv',
-    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/opus': 'opus',
-    'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/webm': 'weba',
+    'video/mp4': 'mp4', 'video/x-m4v': 'm4v', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv', 'video/mp2t': 'ts', 'video/3gpp': '3gp', 'video/ogg': 'ogv',
+    'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/ogg': 'ogg', 'audio/opus': 'opus',
+    'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/webm': 'weba',
   };
+  // Hosts often send files as "just bytes" or without an extension, so the first bytes decide: every extension that fits, the likeliest first
+  async function sniffMedia(blob) {
+    const b = new Uint8Array(await blob.slice(0, 200).arrayBuffer());
+    const s = String.fromCharCode(...b), box = s.slice(4, 8);
+    if (box === 'ftyp') return /^M4[AB]/.test(s.slice(8)) ? ['m4a', 'mp4'] : s.slice(8, 10) === 'qt' ? ['mov', 'mp4'] : ['mp4', 'm4v', 'mov', 'm4a', '3gp'];
+    if (['moov', 'mdat', 'wide'].includes(box)) return ['mov', 'mp4'];
+    if (s.startsWith('\x1aE\xdf\xa3')) return s.includes('matroska') ? ['mkv'] : ['webm', 'weba', 'mkv'];
+    if (s.startsWith('OggS')) return s.includes('theora') ? ['ogv'] : ['ogg', 'oga', 'opus', 'ogv'];
+    if (s.startsWith('RIFF') && s.slice(8, 12) === 'WAVE') return ['wav'];
+    if (s.startsWith('fLaC')) return ['flac'];
+    if (s.startsWith('ID3')) return ['mp3', 'aac'];
+    if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return ['aac'];
+    if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return ['mp3'];
+    if (b[0] === 0x47 && b[188] === 0x47) return ['ts', 'mts'];
+    return [];
+  }
+  class LinkError extends Error {}
+  async function fetchLink(u, onProgress) {
+    const res = await fetch(u.href);
+    if (!res.ok) throw new LinkError(res.status === 404 ? 'По этой ссылке файла нет (ошибка 404).' : `Сайт не отдал файл (ошибка ${res.status}).`);
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const page = 'Это ссылка на страницу, а не на сам файл. Нужна прямая ссылка на видео или аудио.';
+    if (type === 'text/html') { if (res.body) res.body.cancel().catch(() => {}); throw new LinkError(page); }
+    const total = +res.headers.get('content-length') || 0, parts = [];
+    let got = 0;
+    if (res.body) {
+      const r = res.body.getReader();
+      for (;;) {
+        const { done, value } = await r.read();
+        if (done) break;
+        parts.push(value); got += value.length; onProgress(got, total);
+      }
+    }
+    if (!got) throw new LinkError('По этой ссылке пустой файл.');
+    const blob = new Blob(parts, { type });
+    const media = e => ['video', 'audio'].includes(KIND[e]);
+    const guess = [extOf(u.pathname), MIME_EXT[type]].filter(media), fits = await sniffMedia(blob);
+    const ext = fits.length ? guess.find(e => fits.includes(e)) || fits[0] : guess[0];
+    if (!ext) throw new LinkError('По этой ссылке не видео и не аудио.');
+    let base = u.pathname.split('/').filter(Boolean).pop() || '';
+    try { base = decodeURIComponent(base); } catch {}
+    base = baseOf(base.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_'));
+    return new File([blob], `${base}.${ext}`, { type });
+  }
   async function addFromUrl() {
     const input = $('url-in'), btn = $('url-go');
     const raw = input.value.trim();
-    if (!raw) return;
+    if (!raw || btn.disabled) return;
     let u;
-    try { u = new URL(raw); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { toast('Это не похоже на ссылку (нужна вида https://…)'); return; }
-    btn.disabled = true; const was = btn.textContent; btn.textContent = 'Загружаю…';
+    try { u = new URL(raw); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { toast('Это не похоже на ссылку. Она должна начинаться с https://'); return; }
+    // A secure page isn't allowed to open http:// addresses, and most hosts answer on https:// as well
+    if (location.protocol === 'https:' && u.protocol === 'http:') u.protocol = 'https:';
+    btn.disabled = true; btn.textContent = 'Загружаю…';
     try {
-      const res = await fetch(u.href);
-      if (!res.ok) throw new Error('status:' + res.status);
-      const blob = await res.blob();
-      const urlExt = extOf(u.pathname);
-      const ext = KIND[urlExt] ? urlExt : (MIME_EXT[blob.type] || '');
-      if (!ext) throw new Error('kind');
-      const base = (u.pathname.split('/').filter(Boolean).pop() || 'video').replace(/\.[a-z0-9]+$/i, '') || 'video';
-      addFiles([new File([blob], `${base}.${ext}`, { type: blob.type })]);
-      input.value = '';
-      toast('Добавлено по ссылке');
+      const file = await fetchLink(u, (got, total) => { btn.textContent = total >= got ? `${Math.floor(got / total * 100)}%` : fmtSize(got); });
+      addFiles([file], false, true);
+      if (input.value.trim() === raw) input.value = '';
+      toast('Файл добавлен в очередь');
     } catch (e) {
-      if (e && e.message === 'kind') toast('Не разобрал, что за файл по этой ссылке. Скачайте его и перетащите сюда.');
-      else if (e && /^status:/.test(e.message)) toast(`Хост ответил ошибкой (${e.message.slice(7)}).`);
-      else toast('Не удалось загрузить: хост не отдаёт файл напрямую (блокирует CORS) или ссылка недоступна.');
-    } finally {
-      btn.disabled = false; btn.textContent = was;
-    }
+      console.error(e);
+      toast(e instanceof LinkError ? e.message : 'Сайт не разрешает забрать файл напрямую, или ссылка не открывается. Скачайте файл сами и добавьте его сюда.');
+    } finally { btn.disabled = false; btn.textContent = 'Добавить'; }
   }
   $('url-go').addEventListener('click', addFromUrl);
   $('url-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFromUrl(); } });
@@ -6657,6 +6695,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   // ---------- Run ----------
   async function convertOne(item) {
     const t = item.target;
+    if (item.link && t === normExt(item.ext) && !activeTrim(item)) return [{ name: `${baseOf(item.file.name)}.${t}`, blob: item.file }];
     switch (item.kind) {
       case 'image': return t === 'pdf' ? [await imagesToPdf([item], `${baseOf(item.file.name)}.pdf`)] : (t === 'txt' || t === 'docx') ? imageOcr(item, t) : imageConvert(item, t);
       case 'video': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : videoConvert(item, t);
