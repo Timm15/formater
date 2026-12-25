@@ -2851,10 +2851,12 @@ details.more-help[open] { display: grid; gap: 8px; }
     }
     throw new Error('Неизвестный формат');
   }
-  function explainDiscard(list, wantVideo) {
+  async function explainDiscard(list, wantVideo) {
     const isVideo = d => d.track && (typeof d.track.isVideoTrack === 'function' ? d.track.isVideoTrack() : d.track.type === 'video');
     const bad = list.filter(d => d.reason !== 'discarded_by_user' && (wantVideo ? isVideo(d) : !isVideo(d)));
     const r = bad[0] ? bad[0].reason : '';
+    const codec = bad[0] ? await bad[0].track.getCodec().catch(() => null) : null;
+    if (r === 'undecodable_source_codec' && codec === 'hevc') return 'Видео в формате HEVC (H.265), так снимают iPhone и новые камеры. Этот браузер открывает его только с помощью видеокарты. Попробуйте Edge или Safari, обновите драйвер видеокарты или снимайте в режиме «Наиболее совместимые».';
     if (r === 'undecodable_source_codec' || r === 'unknown_source_codec') return 'Браузер не умеет читать кодек этого файла. Откройте страницу в Chrome или Edge, они знают больше кодеков.';
     if (r === 'no_encodable_target_codec') return 'Браузер не умеет кодировать в этот формат. Попробуйте другой формат или Chrome и Edge.';
     return null;
@@ -2880,16 +2882,27 @@ details.more-help[open] { display: grid; gap: 8px; }
         input, output, tracks: 'primary', showWarnings: false, ...trimOpt(item, await timeOffset(input)),
         video: vopt, audio: aopt,
       });
-      const why = explainDiscard(conv.discardedTracks, !audioOnly);
+      const why = await explainDiscard(conv.discardedTracks, !audioOnly);
       if (!conv.isValid || why) throw new Error(why || 'Этот файл не получается перевести в такой формат.');
       conv.onProgress = p => setNote(item, `${Math.round(p * 100)}%`);
       activeJob = conv;
       try { await conv.execute(); }
       catch (e) { if (stopRequested) throw new Stopped(); throw e; }
       finally { activeJob = null; }
-      return sinkTo.blob(output.format.mimeType);
+      const done = sinkTo.blob(output.format.mimeType);
+      await lookForCut(input, item);
+      return done;
     } finally { fpsHint = 0; if (input.dispose) try { input.dispose(); } catch {} }
   }
+  // A file that wasn't fully downloaded converts "fine", only its end is missing: better to say so
+  async function lookForCut(input, item) {
+    try {
+      if (activeTrim(item) || !/^(mp4|m4v|mov|m4a|3gp|mkv|webm)$/.test(item.ext)) return;
+      const says = await input.getDurationFromMetadata(), has = await input.computeDuration();
+      if (says && says - has > 1.5 && has < says * 0.9) item.cutNote = `файл обрывается: сохранилось ${fmtT(has)} из ${fmtT(says)}`;
+    } catch {}
+  }
+  const withCut = it => { if (it.cutNote) { it.note = it.note ? `${it.note}, ${it.cutNote}` : it.cutNote; it.cutNote = ''; } };
   async function frameRateOf(vt) {
     const st = await vt.computePacketStats(300).catch(() => null);
     return Math.min(240, Math.max(1, Math.round((st && st.averagePacketRate || 30) * 1000) / 1000));
@@ -5002,6 +5015,32 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   const tstamp = t => { const s = Math.floor(t), m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, '0')}`; };
   // Frames by seeking a <video>: works for everything the browser plays, and it is fast
   async function videoFrames(item) {
+    // The media library first: it reads more formats than the page's own player (TS, MKV) and takes exact frames
+    try { return await videoFramesExact(item); }
+    catch (e) { if (e instanceof Stopped || stopRequested) throw new Stopped(); console.warn('frames', e); return videoFramesPlayer(item); }
+  }
+  async function videoFramesExact(item) {
+    const M = await media(), input = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      if (!track || !(await track.canDecode())) throw new Error('decode');
+      const tr = activeTrim(item), off = await timeOffset(input), first = Math.max(off, await track.getFirstTimestamp()), last = await track.computeDuration();
+      const t0 = tr ? Math.max(first, tr.start + off) : first, t1 = tr && tr.end != null ? Math.min(last, tr.end + off) : last;
+      if (!(t1 > t0)) throw new Error('length');
+      const N = opts.frN, W = track.displayWidth, H = track.displayHeight, out = [];
+      const k = opts.frOut === 'files' ? Math.min(1, 1920 / Math.max(W, H)) : Math.min(1, 480 / W);
+      const sink = new M.CanvasSink(track, { width: Math.max(2, Math.round(W * k)), height: Math.max(2, Math.round(H * k)), fit: 'fill' });
+      for (let i = 0; i < N; i++) {
+        if (stopRequested) throw new Stopped();
+        setNote(item, `кадр ${i + 1} из ${N} ${Math.round(i / N * 100)}%`);
+        const t = t0 + (t1 - t0) * (i + 0.5) / N, wc = await sink.getCanvas(t);
+        if (wc) out.push({ c: wc.canvas, t: t - off });
+      }
+      if (!out.length) throw new Error('empty');
+      return { frames: out, dur: t1 - t0, W, H };
+    } finally { if (input.dispose) try { input.dispose(); } catch {} }
+  }
+  async function videoFramesPlayer(item) {
     const url = URL.createObjectURL(item.file), v = document.createElement('video');
     v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = url;
     try {
@@ -6641,7 +6680,10 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   let activeJob = null;
   // Waiting steps (library downloads, decoding, the model) can't check the flag, so the click rejects them directly
   const stopWaiters = new Set();
+  // «Стоп» answers at once, but the stopped work needs a moment to wind down. The next run waits for it, so two runs never mix
+  const winding = new Set();
   function raceStop(p) {
+    winding.add(p); const gone = () => winding.delete(p); p.then(gone, gone);
     return new Promise((res, rej) => {
       if (stopRequested) { p.catch(() => {}); return rej(new Stopped()); }
       stopWaiters.add(rej);
@@ -6685,6 +6727,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         if (it.pdfScans) { it.note = `${it.pdfScans} стр. без текста вставлены картинками`; it.pdfScans = 0; }
         if (it.pdfOcr) { it.note = `распознано ${it.pdfOcr} стр. скана, проверьте текст`; it.pdfOcr = 0; }
         else if (it.kind === 'image' && (it.target === 'txt' || it.target === 'docx')) it.note = 'текст распознан, проверьте его';
+        withCut(it);
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
       renderQueue();
     });
@@ -6710,7 +6753,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         const raw = await raceStop(convertOne(it));
         raw.forEach(o => addResult({ name: o.name.replace(/(\.[^.]+)$/, ` ${WORD('(обрезка)')}$1`), blob: o.blob }, undefined, true));
         renderResults();
-        it.status = 'done'; it.note = `Осталось ${fmtT((t.end == null ? it.dur : t.end) - t.start)}`;
+        it.status = 'done'; it.note = `Осталось ${fmtT((t.end == null ? it.dur : t.end) - t.start)}`; withCut(it);
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
       renderQueue();
     }
@@ -6744,6 +6787,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           if (opts.targetKb && (it.kind === 'image' || it.kind === 'pdf') && out.blob.size > opts.targetKb * 1024) it.note += `, в ${opts.targetKb} КБ не влезло`;
           if (it.kind === 'video' && out.res) it.note += `, ${out.res}p`;
           if (it.kind === 'video' && opts.vlimit) it.note = out.over ? `${fmtSize(out.blob.size)}: в ${opts.vlimit} МБ не влезло, обрежьте ролик` : `${fmtSize(out.blob.size)}, влезает в ${opts.vlimit} МБ`;
+          withCut(it);
         }
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
       renderQueue();
@@ -6753,7 +6797,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   $('go').addEventListener('click', async () => {
     const todo = items.filter(it => opts.mode === 'meta' ? metaOk(it) : opts.mode === 'pdf' ? pdfOk(it) : opts.mode === 'trim' ? (it.kind === 'audio' || it.kind === 'video') : (opts.mode === 'bg' || opts.mode === 'up') ? bgOk(it) : opts.mode === 'tools' ? toolOk(it) : it.kind);
     if (!todo.length || busy) return;
-    busy = true; stopRequested = false; $('stop').disabled = false;
+    busy = true; $('stop').disabled = false;
+    if (stopRequested && winding.size) { renderQueue(); await Promise.race([Promise.allSettled([...winding]), new Promise(r => setTimeout(r, 6000))]); }
+    stopRequested = false;
     holdScreen(true);
     clearResults();
     todo.forEach(it => { it.status = 'ready'; it.note = ''; });
