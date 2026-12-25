@@ -1207,7 +1207,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     mammoth: ['mammoth@1.6.0/mammoth.browser.min.js'],
     pdfjs: ['pdfjs-dist@3.11.174/build/pdf.min.js', 'pdfjs-dist@3.11.174/build/pdf.worker.min.js'],
     html2canvas: ['html2canvas@1.4.1/dist/html2canvas.min.js'],
-    heic: ['heic2any@0.0.4/dist/heic2any.min.js'],
+    heic: ['libheif-js@1.19.8/libheif-wasm/libheif-bundle.js'],
     docx: ['docx@9.5.1/dist/index.iife.js'],
     pako: ['pako@1.0.11/dist/pako.min.js'],
     utif: ['utif2@4.1.0/UTIF.js'],
@@ -1284,7 +1284,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   function extOf(name) { const m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toLowerCase() : ''; }
   function baseOf(name) { return name.replace(/\.[^.]+$/, '') || 'file'; }
   function normExt(e) { return ({ jpeg: 'jpg', jfif: 'jpg', htm: 'html', markdown: 'md', tif: 'tiff', m4v: 'mp4', oga: 'ogg', opus: 'ogg' })[e] || e; }
-  function targetsFor(ext, kind, keepOwn = false) {
+  function targetsFor(ext, kind, keepOwn = false, frames = 1) {
     const e = normExt(ext);
     const list = {
       image: ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'txt'],
@@ -1298,6 +1298,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       docx: ['pdf', 'html', 'md', 'txt'],
       txt: ['docx', 'pdf', 'html'],
     }[kind] || [];
+    if (kind === 'image' && frames > 1) list.unshift('mp4');
     return list.filter(t => t !== e || keepOwn);
   }
   const DEFAULT = { png: 'jpg', heic: 'jpg', heif: 'jpg', pdf: 'png', csv: 'xlsx', tsv: 'xlsx', json: 'xlsx', md: 'docx', html: 'md', docx: 'pdf', txt: 'docx', mp4: 'mp3', mov: 'mp4', mkv: 'mp4', webm: 'mp4', mp3: 'wav' };
@@ -1312,6 +1313,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   function compressPlan(it) {
     if (it.kind === 'image') {
       if (it.ext === 'svg') return { no: 'SVG уже векторный, сжимать нечего' };
+      if (it.frames > 1) return { out: 'mp4' }; // a moving picture stays moving
       const e = normExt(it.ext);
       const out = opts.cfmt !== 'same' ? opts.cfmt : (['jpg', 'png', 'webp'].includes(e) ? e : 'jpg');
       return { out };
@@ -1613,6 +1615,7 @@ details.more-help[open] { display: grid; gap: 8px; }
 
   // A ZIP dropped on the page is opened: what is inside goes to the queue
   const ZIP_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', txt: 'text/plain', md: 'text/markdown', html: 'text/html', csv: 'text/csv', json: 'application/json' };
+  const TYPE_EXT = Object.fromEntries([['image/heic', 'heic'], ['image/heif', 'heif'], ['image/tiff', 'tiff'], ['image/bmp', 'bmp'], ['video/x-matroska', 'mkv'], ['audio/flac', 'flac'], ['audio/aac', 'aac'], ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'], ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'], ...Object.entries(ZIP_MIME).map(([e, m]) => [m, e])]);
   async function unzipToQueue(file) {
     try {
       await need('jszip');
@@ -1632,10 +1635,12 @@ details.more-help[open] { display: grid; gap: 8px; }
     zips.forEach(unzipToQueue);
     if (zips.length) list = [...list].filter(f => extOf(f.name) !== 'zip');
     for (const file of list) {
-      const ext = extOf(file.name);
+      let ext = extOf(file.name);
+      if (!KIND[ext]) ext = TYPE_EXT[file.type] || ext; // names from the Share menu often come without an extension
       const kind = KIND[ext] || null;
       const item = { id: ++seq, file, ext, kind, target: kind ? defaultTarget(ext, kind) : null, status: 'ready', note: '', sample, thumb: null };
-      if (kind === 'image' && !['heic', 'heif', 'tif', 'tiff'].includes(ext)) item.thumb = URL.createObjectURL(file);
+      if (kind === 'image' && !['heic', 'heif', 'tif', 'tiff'].includes(ext)) item.thumb = URL.createObjectURL(ext === 'svg' && !file.type ? new Blob([file], { type: 'image/svg+xml' }) : file);
+      if (ext === 'gif' || ext === 'webp') frameCount(file, `image/${ext}`).then(n => { if (n < 2) return; item.frames = n; if (!item.touched && ext === 'gif') item.target = 'mp4'; if (!busy) renderQueue(); });
       if (kind === 'video') videoThumb(item);
       if (kind === 'audio') probeAudioDur(item);
       if (kind === 'pdf') probePdf(item);
@@ -1745,8 +1750,9 @@ details.more-help[open] { display: grid; gap: 8px; }
           if (plan.no) status = `<span class="status-warn">${esc(plan.no)}</span>`;
           else right = `<div class="to">${trimBtn}${editBtn}<span class="squeeze">сжать в</span>${chip(LABEL[plan.out], OUT_FAMILY[plan.out])}</div>`;
         } else {
-          const list = targetsFor(it.ext, it.kind, !!tr || trimMode);
+          const list = targetsFor(it.ext, it.kind, !!tr || trimMode, it.frames);
           if (!list.includes(it.target)) it.target = defaultTarget(it.ext, it.kind);
+          if (it.frames > 1 && it.target !== 'mp4' && it.status === 'ready') status = '<span class="status-warn">Возьмётся только первый кадр. Движение сохранится в MP4</span>';
           right = `<div class="to">${trimBtn}${editBtn}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
         }
         if (it.locked && it.status === 'ready' && !(pdfMode && opts.ptool === 'unlock')) status = '<span class="status-warn">PDF защищён паролем. Снять его: вкладка «PDF» → «Снять пароль»</span>';
@@ -1759,7 +1765,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         </li>${it.edit && (trimMode || compress || opts.mode === 'convert') ? trimEditor(it) : ''}${metaMode && metaOk(it) && it.metaOpen ? metaPanel(it) : ''}`;
       }).join('');
     }
-    const union = [...new Set(items.flatMap(it => it.kind ? targetsFor(it.ext, it.kind) : []))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+    const union = [...new Set(items.flatMap(it => it.kind ? targetsFor(it.ext, it.kind, false, it.frames) : []))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
     $('bulk').innerHTML = '<option value="">—</option>' + union.map(t => `<option value="${t}">${LABEL[t]}</option>`).join('');
     const workable = toolsMode ? items.some(toolOk) : metaMode ? items.some(metaOk) : pdfMode ? items.some(pdfOk) : (bgMode || upMode) ? items.some(bgOk) : trimMode ? items.some(it => it.kind === 'audio' || it.kind === 'video') : compress ? items.some(it => !compressPlan(it).no) : items.some(it => it.kind);
     $('go').disabled = !workable || busy;
@@ -1792,7 +1798,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   $('bulk').addEventListener('change', e => {
     const t = e.target.value; if (!t) return;
     let n = 0;
-    items.forEach(it => { if (it.kind && targetsFor(it.ext, it.kind).includes(t)) { it.target = t; it.status = 'ready'; it.note = ''; n++; } });
+    items.forEach(it => { if (it.kind && targetsFor(it.ext, it.kind, false, it.frames).includes(t)) { it.target = t; it.status = 'ready'; it.note = ''; n++; } });
     renderQueue();
     const skipped = items.filter(it => it.kind).length - n;
     if (skipped > 0) toast(`${skipped} ${plural(skipped, 'файл нельзя', 'файла нельзя', 'файлов нельзя')} перевести в ${LABEL[t]}, их формат не изменился.`);
@@ -2344,32 +2350,106 @@ details.more-help[open] { display: grid; gap: 8px; }
   $('url-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFromUrl(); } });
 
   // ---------- Images ----------
+  // A TIFF is often a many-page scan. Returns the pages (all, or the first few)
+  async function tiffPages(file, max = Infinity) {
+    await need('pako'); await need('utif');
+    const buf = await file.arrayBuffer(), out = [];
+    try {
+      const ifds = window.UTIF.decode(buf).filter(p => p.t256 && p.t257); // skip service entries without a picture
+      for (const p of ifds.slice(0, max)) {
+        if (stopRequested) throw new Stopped();
+        window.UTIF.decodeImage(buf, p);
+        const rgba = window.UTIF.toRGBA8(p), w = p.width, h = p.height;
+        if (!rgba || !w || !h) continue;
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w * h * 4), w, h), 0, 0);
+        p.data = null;
+        out.push({ src: c, w, h, done() { c.width = c.height = 0; } });
+        if (out.length > 1) await tick();
+      }
+    } catch (e) { if (e instanceof Stopped) throw e; console.warn('tiff', e); }
+    if (!out.length) { try { return [await imgFrom(file)]; } catch {} throw new Error('Не удалось прочитать TIFF: такой вид сжатия браузер не понимает. Пересохраните файл в PNG или JPG.'); }
+    return out;
+  }
+  // iPhone photos in browsers that can't open them. The same libheif that Linux and many programs use; iPhone's wide colours (Display P3) are kept right
+  let heif = null;
+  async function heicImage(file) {
+    await need('heic');
+    const buf = new Uint8Array(await file.arrayBuffer());
+    try {
+      heif = heif || window.libheif();
+      const list = new heif.HeifDecoder().decode(buf);
+      const im = list.find(x => { try { return x.is_primary(); } catch { return false; } }) || list[0];
+      if (!im) throw new Error('empty');
+      const w = im.get_width(), h = im.get_height(), pix = new Uint8ClampedArray(w * h * 4);
+      await new Promise((res, rej) => im.display({ data: pix, width: w, height: h }, r => r ? res() : rej(new Error('display'))));
+      list.forEach(x => { try { x.free(); } catch {} });
+      const head = new TextDecoder('latin1').decode(buf.subarray(0, 200000)).replace(/\0/g, ''), p3 = head.includes('Display P3');
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      let data; try { data = new ImageData(pix, w, h, p3 ? { colorSpace: 'display-p3' } : undefined); } catch { data = new ImageData(pix, w, h); }
+      c.getContext('2d').putImageData(data, 0, 0);
+      return { src: c, w, h, done() { c.width = c.height = 0; } };
+    } catch (e) { console.warn('heic', e); throw new Error('Не удалось прочитать HEIC: файл повреждён или в необычном формате.'); }
+  }
+  // An SVG without its own size comes out tiny or not at all, so it gets one: 1024 px on the long side, in its own proportions
+  async function svgSized(file) {
+    const svg = t => new Blob([t], { type: 'image/svg+xml' });
+    let text = await file.text();
+    if (!/<svg[^>]*\sxmlns=/.test(text)) text = text.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml'), root = doc.documentElement;
+    if (!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return svg(text);
+    const abs = v => /^\s*[\d.]+(px|pt|pc|mm|cm|in)?\s*$/.test(v || '') && parseFloat(v) > 0;
+    if (abs(root.getAttribute('width')) && abs(root.getAttribute('height'))) return svg(text);
+    const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const [vw, vh] = vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? [vb[2], vb[3]] : [1, 1], k = 1024 / Math.max(vw, vh);
+    root.setAttribute('width', Math.max(1, Math.round(vw * k))); root.setAttribute('height', Math.max(1, Math.round(vh * k)));
+    return svg(new XMLSerializer().serializeToString(doc));
+  }
+  // How many frames a GIF or WEBP has (1 when the browser can't tell)
+  async function frameCount(file, mime) {
+    if (typeof ImageDecoder === 'undefined') return 1;
+    let dec;
+    try {
+      dec = new ImageDecoder({ data: await file.arrayBuffer(), type: mime });
+      await dec.tracks.ready; await dec.completed;
+      return dec.tracks.selectedTrack.frameCount || 1;
+    } catch { return 1; } finally { try { dec && dec.close(); } catch {} }
+  }
+  // Moving GIF or WEBP → MP4: the same motion, usually many times lighter
+  async function animToVideo(item, mime) {
+    needVideoApi();
+    const M = await media(), dec = new ImageDecoder({ data: await item.file.arrayBuffer(), type: mime });
+    try {
+      await dec.tracks.ready; await dec.completed;
+      const n = dec.tracks.selectedTrack.frameCount;
+      const first = (await dec.decode({ frameIndex: 0 })).image, w0 = first.displayWidth, h0 = first.displayHeight; first.close();
+      const c = document.createElement('canvas'), k = Math.min(1, 1920 / Math.max(w0, h0)); c.width = Math.max(2, Math.ceil(w0 * k / 2) * 2); c.height = Math.max(2, Math.ceil(h0 * k / 2) * 2);
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      const out = pagedTarget(M), output = new M.Output({ format: outFormat(M, 'mp4'), target: out.target });
+      const src = new M.CanvasSource(c, { codec: await videoCodecFor('mp4'), bitrate: Math.max(400000, Math.round(0.14 * c.width * c.height * 25)) });
+      output.addVideoTrack(src); await output.start();
+      let t = 0;
+      for (let i = 0; i < n; i++) {
+        if (stopRequested) { await output.cancel(); throw new Stopped(); }
+        const { image } = await dec.decode({ frameIndex: i });
+        // browsers show frames marked 0–10 ms as 100 ms, so the video keeps the speed people are used to
+        const ms = (image.duration || 0) / 1000, d = (ms <= 10 ? 100 : ms) / 1000;
+        g.fillStyle = opts.bg; g.fillRect(0, 0, c.width, c.height); g.drawImage(image, 0, 0, c.width, c.height); image.close();
+        await src.add(t, d); t += d;
+        if (i % 10 === 0) { setNote(item, `кадр ${i + 1} из ${n}`); await tick(); }
+      }
+      await output.finalize();
+      return { name: `${baseOf(item.file.name)}.mp4`, blob: out.blob('video/mp4') };
+    } finally { try { dec.close(); } catch {} }
+  }
   // Returns { src: drawable, w, h, done() }
   async function decodeImage(file, ext) {
-    if (ext === 'tif' || ext === 'tiff') {
-      try { return await imgFrom(file); } catch {}
-      await need('pako'); await need('utif');
-      const buf = await file.arrayBuffer();
-      let ifds, rgba;
-      try {
-        ifds = window.UTIF.decode(buf);
-        window.UTIF.decodeImage(buf, ifds[0]);
-        rgba = window.UTIF.toRGBA8(ifds[0]);
-      } catch { ifds = null; }
-      if (!ifds || !ifds.length || !rgba) throw new Error('Не удалось прочитать TIFF: такой вид сжатия браузер не понимает. Пересохраните файл в PNG или JPG.');
-      const w = ifds[0].width, h = ifds[0].height;
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w * h * 4), w, h), 0, 0);
-      return { src: c, w, h, done() {} };
-    }
+    if (ext === 'tif' || ext === 'tiff') return (await tiffPages(file, 1))[0];
     if (ext === 'heic' || ext === 'heif') {
       try { return await imgFrom(file); }
-      catch {
-        await need('heic');
-        const out = await window.heic2any({ blob: file, toType: 'image/png' });
-        return imgFrom(Array.isArray(out) ? out[0] : out);
-      }
+      catch { return heicImage(file); }
     }
+    if (ext === 'svg') return imgFrom(await svgSized(file));
     return imgFrom(file);
   }
   function imgFrom(blob) {
@@ -2641,6 +2721,16 @@ details.more-help[open] { display: grid; gap: 8px; }
     return new Blob([head, png], { type: 'image/x-icon' });
   }
   async function imageConvert(item, target) {
+    if (target === 'mp4') return [await animToVideo(item, item.ext === 'webp' ? 'image/webp' : 'image/gif')];
+    if (/^tiff?$/.test(item.ext) && !item.pedit) {
+      const pages = await tiffPages(item.file), out = [];
+      for (const [i, d] of pages.entries()) {
+        const c = drawImage(d, target === 'jpg' || target === 'bmp', opts.maxSide);
+        out.push({ name: `${baseOf(item.file.name)}${pages.length > 1 ? `-стр${i + 1}` : ''}.${target}`, blob: await encodeCanvas(c, target, opts.quality) });
+        d.done();
+      }
+      return out;
+    }
     const d = await decodeItem(item);
     try {
       const c = drawImage(d, target === 'jpg' || target === 'bmp', opts.maxSide);
@@ -2654,8 +2744,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     let pdf = null;
     for (const item of list) {
       if (stopRequested) throw new Stopped();
-      const d = await decodeItem(item);
-      try {
+      const pages = /^tiff?$/.test(item.ext) && !item.pedit ? await tiffPages(item.file) : [await decodeItem(item)];
+      for (const d of pages) try {
         const c = drawImage(d, true, opts.maxSide);
         let pw, ph;
         if (opts.page === 'fit') { pw = c.width * 0.75; ph = c.height * 0.75; }
@@ -5762,6 +5852,10 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
   async function compressImage(item, out) {
     const L = LEVELS[opts.level];
+    if (/^tiff?$/.test(item.ext) && !item.pedit) {
+      const pages = await tiffPages(item.file, 2), many = pages.length > 1; pages.forEach(p => p.done());
+      if (many) throw new Error('В этом TIFF несколько страниц. Переведите его в PDF на вкладке «Конвертировать»: сохранятся все, и файл станет легче.');
+    }
     const d = await decodeItem(item);
     try {
       const maxSide = opts.cmax || L.max;
@@ -6165,7 +6259,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       it.status = 'working'; it.note = ''; renderQueue();
       await tick();
       try {
-        const out = await raceStop(it.kind === 'pdf' ? compressPdf(it) : it.kind === 'image' ? compressImage(it, plan.out)
+        const out = await raceStop(it.kind === 'pdf' ? compressPdf(it) : it.kind === 'image' ? (plan.out === 'mp4' ? animToVideo(it, it.ext === 'webp' ? 'image/webp' : 'image/gif') : compressImage(it, plan.out))
           : it.kind === 'video' ? compressVideo(it, plan.out)
           : compressAudio(it));
         const pct = Math.round((1 - out.blob.size / it.file.size) * 100);
@@ -6180,7 +6274,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           it.status = 'skip';
           it.note = it.kind === 'pdf' ? (out.pics ? 'Картинки в PDF уже сжаты, сильнее не получается. Попробуйте силу «Сильно».' : 'В PDF почти нет картинок: текст и так весит мало, сжимать нечего.') : 'Файл уже сжат, сильнее не получается. Попробуйте силу «Сильно».';
         } else {
-          if (it.kind === 'image') out.src = it.file;
+          if (it.kind === 'image' && plan.out !== 'mp4') out.src = it.file;
           addResult(out, it.file.size);
           it.status = 'done'; it.note = pct > 0 ? `−${pct}%` : fmtSize(out.blob.size);
           if (opts.targetKb && (it.kind === 'image' || it.kind === 'pdf') && out.blob.size > opts.targetKb * 1024) it.note += `, в ${opts.targetKb} КБ не влезло`;
