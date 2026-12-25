@@ -755,8 +755,16 @@ details.more-help[open] { display: grid; gap: 8px; }
             <div class="field-row"><label for="vlimit-mb">или свой размер, МБ</label><input type="number" id="vlimit-mb" min="1" max="4000" step="1" placeholder="—" style="width:96px"></div>
             <p class="hint">Качество подберётся так, чтобы ролик точно влез. Чем длиннее видео, тем ниже получится чёткость.</p>
           </div>
+          <div class="field">
+            <span id="vcodec-label">Где будут смотреть</span>
+            <div class="seg words" role="group" aria-labelledby="vcodec-label" id="vcodec">
+              <button type="button" data-v="avc" aria-pressed="true">Везде (H.264)</button>
+              <button type="button" data-v="new" aria-pressed="false">Новые устройства (AV1)</button>
+            </div>
+            <p class="hint">AV1 при том же качестве весит примерно вдвое меньше, но не откроется на старых телефонах, телевизорах и на iPhone до 15 Pro.</p>
+          </div>
           <label class="check"><input type="checkbox" id="mute"> Убрать звук</label>
-          <p class="hint">Видео пережимается кодеками вашего браузера. Быстрее всего в Chrome и Edge.</p>
+          <p class="hint">Перед сжатием сайт пробует несколько кусочков ролика, сравнивает их с оригиналом и берёт наименьший размер, при котором картинка остаётся хорошей. Быстрее всего в Chrome и Edge.</p>
         </div>
         <div class="set" data-cats="audio">
           <h3>Аудио</h3>
@@ -1211,6 +1219,9 @@ details.more-help[open] { display: grid; gap: 8px; }
     qpdf: ['@neslinesli93/qpdf-wasm@0.3.0/dist/qpdf.js'],
     exifr: ['exifr@7.1.3/dist/full.umd.js'],
     mp3enc: ['@mediabunny/mp3-encoder@1.61.3/dist/bundles/mediabunny-mp3-encoder.min.js'],
+    aacenc: ['@mediabunny/aac-encoder@1.61.3/dist/bundles/mediabunny-aac-encoder.min.js'],
+    ac3: ['@mediabunny/ac3@1.61.3/dist/bundles/mediabunny-ac3.min.js'],
+    dts: ['@mediabunny/dts@1.61.3/dist/bundles/mediabunny-dts.min.js'],
   };
   const MODULES = {
     mediabunny: 'mediabunny@1.61.3/dist/bundles/mediabunny.min.mjs',
@@ -1350,7 +1361,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   let pixelNote = false;
 
   // ---------- Settings ----------
-  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
+  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('formater-opts') || 'null'); } catch { return null; } },
     set(v) { try { localStorage.setItem('formater-opts', JSON.stringify(v)); } catch {} },
@@ -1384,6 +1395,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   bindSeg('level', 'level', String, () => { levelHints(); });
   bindSeg('cfmt', 'cfmt', String, () => renderQueue());
   bindSeg('vres', 'vres', String);
+  bindSeg('vcodec', 'vcodec', String, () => { resetDone(); renderQueue(); });
   bindSeg('upx', 'upx', Number, () => renderQueue());
   bindSeg('asr-model', 'asrModel', String);
   bindSeg('asr-lang', 'asrLang', String);
@@ -1396,7 +1408,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   const PRESETS = {
     gos: { set: { level: 'medium', targetKb: 5000, cfmt: 'jpg', cmax: 0, vlimit: 0 }, hint: 'Фото и PDF уложатся в 5 МБ, фото в JPG. У разных услуг лимит бывает другим: если на странице указан свой, впишите его в «Уложить в размер, КБ».' },
     mail: { set: { level: 'medium', targetKb: 0, cfmt: 'same', cmax: 0, vlimit: 25 }, hint: 'Видео уложится в 25 МБ: столько принимает почта (Gmail, Яндекс, Mail.ru) во вложении. Фото и PDF сожмутся средне.' },
-    chat: { set: { level: 'strong', targetKb: 0, cfmt: 'jpg', cmax: 1600, vres: '720', vlimit: 0 }, hint: 'Лёгкие файлы для отправки в чат: фото до 1600 px в JPG, видео в 720p.' },
+    chat: { set: { level: 'strong', targetKb: 0, cfmt: 'jpg', cmax: 1600, vres: '720', vlimit: 0, vcodec: 'avc' }, hint: 'Лёгкие файлы для отправки в чат: фото до 1600 px в JPG, видео в 720p.' },
     discord: { set: { level: 'medium', targetKb: 0, cfmt: 'same', cmax: 0, vlimit: 20 }, hint: 'Видео уложится в 20 МБ: это лимит Discord без подписки (с Nitro Basic 50 МБ).' },
   };
   $('preset').addEventListener('click', e => {
@@ -1537,9 +1549,9 @@ details.more-help[open] { display: grid; gap: 8px; }
   ['click', 'input', 'change'].forEach(ev => document.querySelector('.rail').addEventListener(ev, () => setTimeout(() => { $('reset-wrap').hidden = !settingsChanged(); }, 0)));
 
   const LEVELS = {
-    light: { q: 0.82, max: 0, colors: 256, bpp: 0.08, share: 0.7, vres: 0, kbps: 192, hint: 'Почти без потери качества. Фото не уменьшаются в размерах.' },
-    medium: { q: 0.7, max: 2560, colors: 256, bpp: 0.05, share: 0.45, vres: 1080, kbps: 128, hint: 'Разница видна только при сильном увеличении. Фото до 2560 px, видео до 1080p.' },
-    strong: { q: 0.55, max: 1600, colors: 96, bpp: 0.035, share: 0.25, vres: 720, kbps: 96, hint: 'Максимально лёгкие файлы для мессенджеров и почты. Фото до 1600 px, видео до 720p.' },
+    light: { q: 0.82, max: 0, colors: 256, bpp: 0.09, share: 0.8, vscore: 92, vfloor: 89, vsizes: [0], vkbps: 160, kbps: 192, hint: 'Почти без потери качества. Фото не уменьшаются в размерах.' },
+    medium: { q: 0.7, max: 2560, colors: 256, bpp: 0.055, share: 0.65, vscore: 86, vfloor: 79, vsizes: [1080, 720], vkbps: 128, kbps: 128, hint: 'Разница видна только при сильном увеличении. Фото до 2560 px, видео до 1080p.' },
+    strong: { q: 0.55, max: 1600, colors: 96, bpp: 0.035, share: 0.45, vscore: 78, vfloor: 70, vsizes: [1080, 720, 480], vkbps: 96, kbps: 96, hint: 'Максимально лёгкие файлы для мессенджеров и почты: небольшие потери видны, но картинка не рассыпается. Фото до 1600 px.' },
   };
   // PDF pictures: quality and the longest side in pixels (0 = keep). 1600 px across an A4 page is about 190 dpi, enough to read and print
   const PDF_LEVEL = {
@@ -2664,21 +2676,62 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (!mb) mb = await mod('mediabunny');
     return mb;
   }
-  let mp3Ready = null;
-  async function ensureMp3() {
+  // Coders the browser itself lacks, each a small add-on loaded once and only when a file needs it
+  const addons = {};
+  async function addon(lib, register) {
     const M = await media();
-    if (await M.canEncodeAudio('mp3')) return;
-    if (!mp3Ready) {
-      window.Mediabunny = M; // the encoder bundle looks for this global
-      mp3Ready = need('mp3enc').then(() => window.MediabunnyMp3Encoder.registerMp3Encoder()).catch(e => { mp3Ready = null; throw e; });
+    if (!addons[lib]) {
+      window.Mediabunny = M; // the add-on bundles look for this global
+      addons[lib] = need(lib).then(register).catch(e => { delete addons[lib]; throw e; });
     }
-    return mp3Ready;
+    return addons[lib];
+  }
+  async function ensureMp3() {
+    if (await (await media()).canEncodeAudio('mp3')) return;
+    return addon('mp3enc', () => window.MediabunnyMp3Encoder.registerMp3Encoder());
+  }
+  // Firefox and Chrome on Linux can't write AAC; without it an MP4 would get Opus sound, which many players keep silent about
+  async function ensureAac() {
+    if (await (await media()).canEncodeAudio('aac')) return true;
+    try { await addon('aacenc', () => window.MediabunnyAacEncoder.registerAacEncoder()); return true; } catch (e) { console.warn('aac', e); return false; }
+  }
+  // Dolby and DTS sound of films: no browser decodes them
+  async function ensureDecoder(at) {
+    if (!at || await at.canDecode()) return;
+    const c = await at.getCodec();
+    try {
+      if (c === 'ac3' || c === 'eac3') await addon('ac3', () => window.MediabunnyAc3.registerAc3Decoder());
+      else if (c === 'dts') await addon('dts', () => window.MediabunnyDts.registerDtsDecoder());
+    } catch (e) { console.warn(c, e); }
+  }
+  // Encoders plan bits per frame and assume 30 frames a second unless told: 60 fps came out twice as heavy as asked, 24 fps a fifth lighter
+  let fpsHint = 0;
+  if (typeof VideoEncoder !== 'undefined') {
+    const configure = VideoEncoder.prototype.configure;
+    VideoEncoder.prototype.configure = function (c) { return configure.call(this, fpsHint && !c.framerate ? { ...c, framerate: fpsHint } : c); };
+  }
+  // The result is collected in 4 MB pages: one growing buffer needs up to three times the memory and can't pass 2 GB
+  function pagedTarget(M) {
+    const PAGE = 4 << 20, pages = []; let size = 0;
+    const writable = new WritableStream({ write({ data, position }) {
+      size = Math.max(size, position + data.length);
+      for (let off = 0; off < data.length;) {
+        const i = Math.floor((position + off) / PAGE), at = (position + off) % PAGE, n = Math.min(PAGE - at, data.length - off);
+        (pages[i] || (pages[i] = new Uint8Array(PAGE))).set(data.subarray(off, off + n), at);
+        off += n;
+      }
+    } });
+    return {
+      target: new M.StreamTarget(writable, { chunked: true, chunkSize: PAGE }),
+      blob: type => new Blob(Array.from({ length: Math.ceil(size / PAGE) }, (_, i) => (pages[i] || new Uint8Array(PAGE)).subarray(0, Math.min(PAGE, size - i * PAGE))), { type }),
+    };
   }
   const AUDIO_ONLY = ['mp3', 'wav', 'ogg', 'm4a'];
-  function outFormat(M, target) {
+  function outFormat(M, target, big) {
+    const fastStart = big ? false : 'in-memory'; // for huge files the index goes to the end, otherwise everything sits in memory twice
     switch (target) {
-      case 'mp4': case 'm4a': return new M.Mp4OutputFormat({ fastStart: 'in-memory' });
-      case 'mov': return new M.MovOutputFormat({ fastStart: 'in-memory' });
+      case 'mp4': case 'm4a': return new M.Mp4OutputFormat({ fastStart });
+      case 'mov': return new M.MovOutputFormat({ fastStart });
       case 'webm': return new M.WebMOutputFormat();
       case 'mkv': return new M.MkvOutputFormat();
       case 'mp3': return new M.Mp3OutputFormat();
@@ -2695,7 +2748,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (r === 'no_encodable_target_codec') return 'Браузер не умеет кодировать в этот формат. Попробуйте другой формат или Chrome и Edge.';
     return null;
   }
-  async function mediaJob(item, target, video, audio, copy = true) {
+  async function mediaJob(item, target, video, audio) {
     const M = await media();
     if (target === 'mp3') await ensureMp3();
     const input = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
@@ -2704,14 +2757,17 @@ details.more-help[open] { display: grid; gap: 8px; }
       const at = await input.getPrimaryAudioTrack().catch(() => null);
       if (!vt && !at) throw new Error('Не удалось прочитать файл: формат не распознан или файл повреждён.');
       const audioOnly = AUDIO_ONLY.includes(target);
+      if (!(audio && audio.discard)) await ensureDecoder(at);
       if (audioOnly && !at) throw new Error('В этом видео нет звуковой дорожки.');
       if (!audioOnly && !vt) throw new Error('В файле нет видеодорожки.');
-      const output = new M.Output({ format: outFormat(M, target), target: new M.BufferTarget() });
+      const sinkTo = pagedTarget(M);
+      const output = new M.Output({ format: outFormat(M, target, item.file.size > 600e6), target: sinkTo.target });
+      const vopt = audioOnly ? { discard: true } : (typeof video === 'function' ? await video(vt) : video || {});
+      const aopt = (typeof audio === 'function' ? at && await audio(at) : audio) || {};
+      if (!audioOnly) fpsHint = await frameRateOf(vt);
       const conv = await M.Conversion.init({
         input, output, tracks: 'primary', showWarnings: false, ...trimOpt(item),
-        video: audioOnly ? { discard: true } : (typeof video === 'function' ? await video(vt) : video || {}),
-        audio: audio || {},
-        ...(copy ? {} : { copy: false }),
+        video: vopt, audio: aopt,
       });
       const why = explainDiscard(conv.discardedTracks, !audioOnly);
       if (!conv.isValid || why) throw new Error(why || 'Этот файл не получается перевести в такой формат.');
@@ -2720,8 +2776,12 @@ details.more-help[open] { display: grid; gap: 8px; }
       try { await conv.execute(); }
       catch (e) { if (stopRequested) throw new Stopped(); throw e; }
       finally { activeJob = null; }
-      return new Blob([output.target.buffer], { type: output.format.mimeType });
-    } finally { if (input.dispose) try { input.dispose(); } catch {} }
+      return sinkTo.blob(output.format.mimeType);
+    } finally { fpsHint = 0; if (input.dispose) try { input.dispose(); } catch {} }
+  }
+  async function frameRateOf(vt) {
+    const st = await vt.computePacketStats(300).catch(() => null);
+    return Math.min(240, Math.max(1, Math.round((st && st.averagePacketRate || 30) * 1000) / 1000));
   }
   // MP4, MOV and M4A play everywhere only with H.264 and AAC, so ask for them when the browser can encode them
   async function compatCodecs(target) {
@@ -2729,7 +2789,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     const v = {}, a = {};
     if (['mp4', 'mov', 'm4a'].includes(target)) {
       if (await M.canEncodeVideo('avc')) v.codec = 'avc';
-      if (await M.canEncodeAudio('aac')) a.codec = 'aac';
+      if (await ensureAac()) a.codec = 'aac';
     }
     return { v, a };
   }
@@ -2857,7 +2917,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     try { pcm = await decode(await item.file.arrayBuffer()); }
     catch {
       // formats the browser can't decode directly go through a WAV copy first
-      const wav = await mediaJob({ ...item, edit: false, t0: undefined, t1: undefined }, 'wav', null, { sampleRate: 16000, numberOfChannels: 1 }, false);
+      const wav = await mediaJob({ ...item, edit: false, t0: undefined, t1: undefined }, 'wav', null, { sampleRate: 16000, numberOfChannels: 1, codec: 'pcm-s16', forceTranscode: true });
       pcm = await decode(await wav.arrayBuffer());
     }
     const tr = activeTrim(item);
@@ -5515,9 +5575,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       const audio = opts.mute ? 0 : Math.min(128000, L.kbps * 1000);
       if (!w || !h) est = it.file.size * L.share * dur / it.dur;
       else {
-        const cap = opts.vres === 'auto' ? L.vres : +opts.vres, short = Math.min(w, h);
+        const cap = opts.vres === 'auto' ? L.vsizes[0] : +opts.vres, short = Math.min(w, h);
         if (cap && short > cap) { w *= cap / short; h *= cap / short; }
-        const rate = Math.max(150000, Math.min(L.bpp * w * h * 30, it.file.size * 8 / it.dur * L.share));
+        const rate = Math.max(150000, Math.min(L.bpp * w * h * 30 * (opts.vcodec === 'new' ? 0.55 : 1), it.file.size * 8 / it.dur * L.share));
         est = (rate + audio) * dur / 8;
       }
     }
@@ -5725,66 +5785,249 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       return { name: `${base}.${out}`, blob };
     } finally { d.done(); }
   }
+  // ---------- Video: the bitrate is measured, not guessed ----------
+  // How many bits a video needs depends on what is in it: a talking head is fine with a fifth of what a football match takes.
+  // So a few short pieces of the clip are compressed and compared with the original, and the smallest bitrate (and picture size)
+  // that still looks right is used for the whole file. The comparison is VIF, a measure of how much visible detail survives;
+  // the line below turns it into the 0–100 scale of Netflix's VMAF (fitted on 55 test encodes, average error about 6 points).
+  const vifScore = v => 78 * Math.sqrt(Math.max(0, v)) + 27;
+  function boxSum(src, W, H, r, out) {
+    const col = new Float32Array(W), n = r * 2 + 1, w = W - r * 2, k = 1 / (n * n);
+    for (let y = 0; y < H; y++) {
+      const o = y * W, drop = (y - n) * W;
+      for (let x = 0; x < W; x++) col[x] += src[o + x] - (y >= n ? src[drop + x] : 0);
+      if (y < n - 1) continue;
+      let sum = 0; const to = (y - n + 1) * w;
+      for (let x = 0; x < W; x++) { sum += col[x]; if (x >= n) sum -= col[x - n]; if (x >= n - 1) out[to + x - n + 1] = sum * k; }
+    }
+    return out;
+  }
+  function vif(a, b, W, H) {
+    const r = 3, w = W - r * 2, h = H - r * 2, n = w * h, N = W * H, t = new Float32Array(N), F = () => new Float32Array(n), SN = 2;
+    const ma = boxSum(a, W, H, r, F()), mb = boxSum(b, W, H, r, F());
+    for (let i = 0; i < N; i++) t[i] = a[i] * a[i]; const aa = boxSum(t, W, H, r, F());
+    for (let i = 0; i < N; i++) t[i] = b[i] * b[i]; const bb = boxSum(t, W, H, r, F());
+    for (let i = 0; i < N; i++) t[i] = a[i] * b[i]; const ab = boxSum(t, W, H, r, F());
+    let num = 0, den = 0;
+    for (let i = 0; i < n; i++) {
+      const va = Math.max(0, aa[i] - ma[i] * ma[i]), vb = Math.max(0, bb[i] - mb[i] * mb[i]), c = ab[i] - ma[i] * mb[i];
+      const g = va < 0.05 ? 0 : Math.max(0, c / va), left = g ? Math.max(1e-4, vb - g * c) : vb;
+      num += Math.log2(1 + g * g * va / (left + SN)); den += Math.log2(1 + va / SN);
+    }
+    return den > n * 0.002 ? num / den : 1; // an empty frame can't be spoiled
+  }
+  async function lumaAt(sink, times, W, H) {
+    const out = [], c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium';
+    for await (const smp of sink.samplesAtTimestamps(times)) {
+      if (!smp) { out.push(null); continue; }
+      smp.draw(g, 0, 0, W, H); smp.close();
+      const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+      for (let i = 0; i < L.length; i++) L[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      out.push(L);
+    }
+    return out;
+  }
+  // Prepares the pieces to try and returns try(bitrate, w, h) → how good it looks, 0…100
+  async function videoProbe(item, out, codec, refShort) {
+    const M = await media();
+    const input = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+    const vt = await input.getPrimaryVideoTrack();
+    if (!vt || !(await vt.canDecode())) { input.dispose && input.dispose(); throw new Error('probe'); }
+    const fps = await frameRateOf(vt), W = vt.displayWidth, H = vt.displayHeight;
+    const first = await vt.getFirstTimestamp(), last = await vt.computeDuration(), tr = activeTrim(item);
+    const from = Math.max(first, tr ? tr.start : first), to = Math.min(last, tr && tr.end != null ? tr.end : last), span = to - from;
+    const len = Math.min(1, span), many = span < 3 ? 1 : span < 20 ? 3 : 4;
+    // Where to look: the seconds the original spent most data on are the hard ones, where a low bitrate falls apart first
+    const heavy = new Float64Array(Math.max(1, Math.ceil(span)));
+    try {
+      let n = 0; const until = performance.now() + 4000;
+      for await (const p of new M.EncodedPacketSink(vt).packets(undefined, undefined, { metadataOnly: true })) {
+        const i = Math.floor(p.timestamp - from); if (i >= 0 && i < heavy.length) heavy[i] += p.byteLength;
+        if (++n % 500 === 0) { if (stopRequested) throw new Stopped(); if (performance.now() > until) break; await tick(); }
+      }
+    } catch (e) { if (e instanceof Stopped) throw e; }
+    const order = [...heavy.keys()].filter(i => i + len <= span + 0.01).sort((a, b) => heavy[b] - heavy[a]);
+    if (!order.length) order.push(0);
+    const picks = [...new Set((many === 1 ? [0] : many === 3 ? [0.02, 0.4, 0.95] : [0.02, 0.12, 0.45, 0.95]).map(f => order[Math.min(order.length - 1, Math.floor(f * order.length))]))];
+    const sink = new M.VideoSampleSink(vt);
+    // Seen at half of a 1080p screen: that is the scale the score was fitted at
+    const k = Math.min(1, Math.max(270, refShort / 2) / Math.min(W, H)), rw = Math.max(16, Math.round(W * k)), rh = Math.max(16, Math.round(H * k));
+    const pieces = [];
+    for (const at0 of picks) {
+      if (stopRequested) throw new Stopped();
+      const smp = await sink.getSample(Math.min(from + at0, Math.max(from, to - len)));
+      if (!smp) continue;
+      const t0 = Math.max(from, smp.timestamp); smp.close();
+      const at = [0.35, 0.6, 0.9].map(f => t0 + len * f);
+      pieces.push({ t0, t1: t0 + len, at, ref: await lumaAt(sink, at, rw, rh) });
+    }
+    if (!pieces.length) throw new Error('probe');
+    const seen = new Map();
+    return {
+      W, H, fps, span,
+      async score(bitrate, w, h, want = 0) {
+        const key = `${Math.round(bitrate / 1000)}:${w}`; if (seen.has(key)) return seen.get(key);
+        const got = [];
+        for (const p of pieces) {
+          if (stopRequested) throw new Stopped();
+          const inp = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+          let res;
+          try {
+            const output = new M.Output({ format: outFormat(M, out), target: new M.BufferTarget() });
+            fpsHint = fps;
+            const conv = await M.Conversion.init({ input: inp, output, tracks: 'primary', showWarnings: false, trim: { start: p.t0, end: p.t1 },
+              video: { codec, bitrate: Math.round(bitrate), keyFrameInterval: 4, ...(w !== W ? { width: w, height: h, fit: 'fill' } : {}) }, audio: { discard: true } });
+            if (!conv.isValid) throw new Error('probe');
+            activeJob = conv;
+            try { await conv.execute(); } catch (e) { if (stopRequested) throw new Stopped(); throw e; } finally { activeJob = null; fpsHint = 0; }
+            res = new M.Input({ source: new M.BufferSource(output.target.buffer), formats: M.ALL_FORMATS });
+            const rt = await res.getPrimaryVideoTrack();
+            // a third of a frame later, so rounding of the times can't pick the frame before
+            const mine = await lumaAt(new M.VideoSampleSink(rt), p.at.map(t => t - p.t0), rw, rh);
+            const v = mine.map((b, i) => b && p.ref[i] ? vif(p.ref[i], b, rw, rh) : null).filter(x => x != null);
+            if (v.length) got.push(vifScore(v.reduce((a, b) => a + b) / v.length));
+          } finally { try { inp.dispose(); } catch {} if (res) try { res.dispose(); } catch {} }
+          await tick();
+          if (want && got.length && got[got.length - 1] < want - 12) break; // clearly not enough: no need to try the other pieces
+        }
+        if (!got.length) throw new Error('probe');
+        // The average has to be good, and the hardest scene must not fall far behind it
+        const mean = got.reduce((a, b) => a + b) / got.length, score = Math.min(mean, Math.min(...got) + 5);
+        seen.set(key, score); return score;
+      },
+      done() { try { input.dispose(); } catch {} },
+    };
+  }
+  const evenSize = (W, H, short) => { const s = Math.min(W, H); if (!short || short >= s) return [W, H]; const k = short / s; return [Math.round(W * k / 2) * 2, Math.round(H * k / 2) * 2]; };
+  async function videoCodecFor(out) {
+    const M = await media();
+    const order = out === 'webm' ? (opts.vcodec === 'new' ? ['av1', 'vp9', 'vp8'] : ['vp9', 'vp8', 'av1']) : (opts.vcodec === 'new' ? ['av1', 'hevc', 'avc'] : ['avc', 'hevc', 'vp9', 'av1']);
+    for (const c of order) if (await M.canEncodeVideo(c, { width: 1280, height: 720 }).catch(() => false)) return c;
+    return undefined;
+  }
+  // Sound that is already light enough is copied as is: re-encoding it only loses quality
+  const lightSound = (out, bitrate) => opts.mute ? { discard: true } : async at => {
+    const codec = await at.getCodec(), st = await at.computePacketStats(400).catch(() => null);
+    const same = out === 'webm' ? ['opus', 'vorbis'].includes(codec) : codec === 'aac' || codec === 'mp3';
+    if (same && st && st.averageBitrate <= bitrate * 1.2) return {};
+    const aac = out !== 'webm' && await ensureAac();
+    return { ...(aac ? { codec: 'aac' } : {}), bitrate, forceTranscode: true, ...((await at.getNumberOfChannels()) > 2 ? { numberOfChannels: 2 } : {}) };
+  };
   async function compressVideo(item, out) {
     needVideoApi();
     if (opts.vlimit) return videoToSize(item, out, opts.vlimit);
-    const M = await media();
-    const L = LEVELS[opts.level];
-    const cap = opts.vres === 'auto' ? L.vres : +opts.vres;
-    const pref = await compatCodecs(out);
-    const blob = await mediaJob(item, out, async vt => {
-      const v = { ...pref.v };
-      let w = vt.displayWidth, h = vt.displayHeight;
-      const short = Math.min(w, h);
-      if (cap && short > cap) { const k = cap / short; w = Math.round(w * k / 2) * 2; h = Math.round(h * k / 2) * 2; Object.assign(v, { width: w, height: h, fit: 'fill' }); }
-      // Bitrate from picture size and frame rate, never above a share of what the file has now
-      const stats = await vt.computePacketStats(300).catch(() => null);
-      const fps = Math.min(60, (stats && stats.averagePacketRate) || 30);
-      let rate = L.bpp * w * h * fps;
-      if (stats && stats.averageBitrate) rate = Math.min(rate, stats.averageBitrate * L.share);
-      v.bitrate = Math.max(150000, Math.round(rate));
-      return v;
-    }, opts.mute ? { discard: true } : { ...pref.a, bitrate: Math.min(128000, LEVELS[opts.level].kbps * 1000) }, false);
-    return { name: `${baseOf(item.file.name)}.${out}`, blob };
+    const M = await media(), L = LEVELS[opts.level], codec = await videoCodecFor(out);
+    const name = `${baseOf(item.file.name)}.${out}`;
+    let W, H, fps, has = 0;
+    { const inp = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+      try {
+        const vt = await inp.getPrimaryVideoTrack().catch(() => null);
+        if (vt) {
+          W = vt.displayWidth; H = vt.displayHeight; fps = await frameRateOf(vt);
+          // the whole track, not its first seconds: the start of a clip is often much lighter or heavier than the rest
+          const st = await vt.computePacketStats().catch(() => null); has = st && st.averageBitrate || 0;
+        }
+      } finally { inp.dispose && inp.dispose(); } }
+    const short = Math.min(W || 0, H || 0), fixed = opts.vres === 'auto' ? 0 : +opts.vres;
+    const sizes = [...new Set((fixed ? [fixed] : L.vsizes).map(x => Math.min(x || short, short)))].sort((a, b) => b - a);
+    const guess = (w, h) => Math.max(120000, L.bpp * w * h * Math.pow(fps / 30, 0.7) * 30 * (codec === 'av1' || codec === 'hevc' ? 0.55 : 1));
+    const ceil = has ? has * 0.88 : Infinity; // more than this and there is nothing to gain
+    let best = null, tried = false;
+    if (W) {
+      let probe = null;
+      try {
+        setNote(item, 'подбираю качество');
+        probe = await videoProbe(item, out, codec, Math.min(1080, fixed || 1080, short));
+        const search = async (want, ceil) => {
+          best = null;
+          for (const sz of sizes) {
+            const [w, h] = evenSize(W, H, sz);
+            // a smaller picture must look at least as good at the bitrate already found, then it may go lower
+            let b = best ? best.rate : Math.min(ceil, guess(w, h)), lo = 0, loS = 0, hi = 0, hiS = 0;
+            const top = best ? best.rate : ceil;
+            for (let i = 0; i < 5; i++) {
+              setNote(item, `подбираю качество: ${fmtRate(b)}`);
+              const sc = await probe.score(b, w, h, want); tried = true;
+              if (sc >= want) { hi = b; hiS = sc; if (sc < want + 3 || b <= 100000) break; } else { lo = b; loS = sc; if (b >= top * 0.99) break; }
+              if (lo && hi) { if (hi / lo < 1.2) break; const f = Math.min(0.8, Math.max(0.25, (want + 1 - loS) / Math.max(1, hiS - loS))); b = lo * Math.pow(hi / lo, f); }
+              else if (hi) b = Math.max(80000, hi * Math.max(0.35, Math.exp(-(hiS - want) / 16)));
+              else b = Math.min(top, Math.min(b * 3, lo * Math.exp((want + 2 - loS) / 16)));
+            }
+            if (hi && (!best || hi < best.rate * 0.95 || hiS > best.score + 1)) best = { rate: hi, w, h, sz, score: hiS };
+          }
+        };
+        await search(L.vscore, ceil);
+        // Nothing to gain at this quality: a slightly softer picture is fine if it saves at least a third
+        if (!best) await search(L.vfloor, has ? has * 0.66 : Infinity);
+      } catch (e) { if (e instanceof Stopped || stopRequested) throw new Stopped(); console.warn('probe', e); tried = false; }
+      finally { if (probe) probe.done(); }
+      if (tried && !best && !activeTrim(item)) return { name, blob: item.file, lean: true };
+    }
+    if (!best) { // the pieces couldn't be compared: a careful estimate
+      const [w, h] = evenSize(W, H, sizes[0]);
+      best = { w, h, rate: Math.min(ceil, guess(w, h) * 1.3) };
+    }
+    const blob = await mediaJob(item, out, { codec, bitrate: Math.round(best.rate), keyFrameInterval: 4, ...(best.w !== W ? { width: best.w, height: best.h, fit: 'fill' } : {}) }, lightSound(out, L.vkbps * 1000));
+    return { name, blob, res: best.w !== W ? Math.min(best.w, best.h) : 0 };
   }
-  // A video that must fit a size: the bitrate comes from the duration, the picture size from the bitrate.
-  // Encoders don't hit a bitrate exactly, so a result that comes out too big is made again a little smaller
+  const fmtRate = b => b >= 1e6 ? `${(b / 1e6).toFixed(1).replace('.', ',')} Мбит/с` : `${Math.round(b / 1000)} кбит/с`;
+  // A video that must fit a size: the bitrate comes from the duration, and the picture size is the one that looks best at that bitrate.
+  // Encoders don't hit a bitrate exactly, so a result that comes out too big is made again a little smaller, and one with lots of room left a little better
   async function videoToSize(item, out, mb) {
-    const M = await media();
-    const pref = await compatCodecs(out);
-    const tr = activeTrim(item);
-    let dur = item.dur;
-    if (!dur) { const inp = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS }); try { dur = await inp.computeDuration(); } finally { inp.dispose && inp.dispose(); } }
+    const M = await media(), codec = await videoCodecFor(out), tr = activeTrim(item);
+    let dur = 0, W = 0, H = 0;
+    { const inp = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+      try { dur = await inp.computeDuration(); const vt = await inp.getPrimaryVideoTrack(); if (vt) { W = vt.displayWidth; H = vt.displayHeight; } } finally { inp.dispose && inp.dispose(); } }
     if (tr) dur = (tr.end == null ? dur : tr.end) - tr.start;
     if (!dur || !isFinite(dur)) throw new Error('Не удалось узнать длину видео.');
-    const limit = mb * 1024 * 1024;
-    if (item.file.size <= limit * 0.97 && !tr) return { name: `${baseOf(item.file.name)}.${out}`, blob: item.file, fits: true };
-    const total = limit * 8 * 0.95 / dur; // bits per second for everything, with room for the container
-    const audio = opts.mute ? 0 : total < 300000 ? 48000 : total < 1200000 ? 64000 : 96000;
+    if (!W) throw new Error('В файле нет видеодорожки.');
+    const limit = mb * 1024 * 1024, name = `${baseOf(item.file.name)}.${out}`;
+    if (item.file.size <= limit && !tr) return { name, blob: item.file, fits: true };
+    const total = limit * 8 * 0.97 / dur; // bits per second for everything, with room for the container
+    const audio = opts.mute ? 0 : total < 300000 ? 48000 : total < 1200000 ? 64000 : total < 3e6 ? 96000 : 128000;
     let video = total - audio;
     if (video < 60000) throw new Error(`В ${mb} МБ этот ролик не влезет даже в плохом качестве: он слишком длинный. Обрежьте его или выберите размер больше.`);
-    let blob = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const short = Math.min(W, H), userCap = opts.vres === 'auto' ? 0 : +opts.vres;
+    const list = [...new Set([short, 1440, 1080, 720, 540, 480, 360, 240].filter(x => x <= short && (!userCap || x <= userCap)))].sort((a, b) => b - a);
+    if (!list.length) list.push(Math.min(short, userCap || short));
+    const rule = video > 4e6 ? 1080 : video > 1.6e6 ? 720 : video > 7e5 ? 480 : video > 3e5 ? 360 : 240;
+    let at = Math.max(0, list.findIndex(x => x <= rule)); if (list[at] > rule && list[list.length - 1] > rule) at = list.length - 1;
+    let probe = null;
+    try {
+      setNote(item, 'подбираю размер картинки');
+      probe = await videoProbe(item, out, codec, Math.min(1080, short));
+      const sc = i => probe.score(video, ...evenSize(W, H, list[i]));
+      let cur = await sc(at), moved = false;
+      while (at > 0) { const s = await sc(at - 1); if (s <= cur) break; cur = s; at--; moved = true; }
+      while (!moved && at < list.length - 1) { const s = await sc(at + 1); if (s <= cur) break; cur = s; at++; }
+    } catch (e) { if (e instanceof Stopped || stopRequested) throw new Stopped(); console.warn('probe', e); }
+    finally { if (probe) probe.done(); }
+    const [w, h] = evenSize(W, H, list[at]);
+    let blob = null, good = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
       if (stopRequested) throw new Stopped();
-      const v = video;
-      // Fewer bits → smaller picture, so it stays sharp rather than blocky
-      const cap = v > 4e6 ? 1080 : v > 1.6e6 ? 720 : v > 7e5 ? 480 : v > 3e5 ? 360 : 240;
-      const userCap = opts.vres === 'auto' ? 0 : +opts.vres;
-      blob = await mediaJob(item, out, async vt => {
-        const o = { ...pref.v, bitrate: Math.max(50000, Math.round(v)) };
-        let w = vt.displayWidth, h = vt.displayHeight;
-        const short = Math.min(w, h), want = Math.min(cap, userCap || cap);
-        if (short > want) { const k = want / short; w = Math.round(w * k / 2) * 2; h = Math.round(h * k / 2) * 2; Object.assign(o, { width: w, height: h, fit: 'fill' }); }
-        return o;
-      }, opts.mute ? { discard: true } : { ...pref.a, bitrate: audio }, false);
-      if (blob.size <= limit) break;
-      setNote(item, `не влезло (${fmtSize(blob.size)}), пробую меньше`);
-      video = video * (limit / blob.size) * 0.9;
+      blob = await mediaJob(item, out, { codec, bitrate: Math.round(video), keyFrameInterval: 4, ...(w !== W ? { width: w, height: h, fit: 'fill' } : {}) }, lightSound(out, audio));
+      const sound = audio * dur / 8, ratio = (limit * 0.98 - sound) / Math.max(1, blob.size - sound);
+      if (blob.size <= limit) {
+        if (!good || blob.size > good.size) good = blob;
+        if (blob.size > limit * 0.88 || attempt > 1 || ratio < 1.1) break;
+        setNote(item, 'есть запас, делаю чётче'); video *= Math.min(2, ratio * 0.97);
+      } else {
+        if (good) break;
+        setNote(item, `не влезло (${fmtSize(blob.size)}), пробую меньше`); video *= Math.min(0.92, Math.max(0.3, ratio * 0.96));
+      }
     }
-    return { name: `${baseOf(item.file.name)}.${out}`, blob, over: blob.size > limit };
+    blob = good || blob;
+    return { name, blob, over: blob.size > limit, res: w !== W ? list[at] : 0 };
   }
   async function compressAudio(item) {
-    const blob = await mediaJob(item, 'mp3', null, { bitrate: LEVELS[opts.level].kbps * 1000 }, false);
+    const M = await media(), inp = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
+    let has = 0;
+    try { const at = await inp.getPrimaryAudioTrack(), st = at && await at.computePacketStats(400); has = st && !/^pcm|flac|alac/.test(await at.getCodec()) ? st.averageBitrate : 0; } catch {} finally { inp.dispose && inp.dispose(); }
+    const want = LEVELS[opts.level].kbps * 1000;
+    if (has && has <= want * 1.05 && !activeTrim(item)) return { name: item.file.name, blob: item.file, lean: true };
+    const blob = await mediaJob(item, 'mp3', null, { bitrate: want });
     return { name: `${baseOf(item.file.name)}.mp3`, blob };
   }
 
@@ -5901,8 +6144,14 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           : it.kind === 'video' ? compressVideo(it, plan.out)
           : compressAudio(it));
         const pct = Math.round((1 - out.blob.size / it.file.size) * 100);
-        if (out.fits) { it.status = 'skip'; it.note = `Уже меньше ${opts.vlimit} МБ, сжимать не нужно`; renderQueue(); return; }
-        if (out.blob.size >= it.file.size * 0.98 && normExt(it.ext) === plan.out) {
+        if (out.fits && !out.over) { it.status = 'skip'; it.note = `Уже меньше ${opts.vlimit} МБ, сжимать не нужно`; renderQueue(); return; }
+        if (it.kind !== 'pdf' && (out.lean || out.blob.size >= it.file.size * 0.98)) {
+          const own = normExt(it.ext) === plan.out;
+          it.status = 'skip';
+          it.note = it.kind === 'video' ? `Уже сжато экономно: меньше станет только с заметной потерей качества. ${opts.level !== 'strong' ? 'Можно выбрать «Сильно»' : 'Можно выбрать 480p'}${opts.vcodec === 'new' ? '' : ' или кодек AV1'}.`
+            : it.kind === 'audio' ? `Уже легче, чем MP3 ${LEVELS[opts.level].kbps} кбит/с, пережимать нет смысла.`
+            : own ? `Файл уже сжат, сильнее не получается.${opts.level === 'strong' ? '' : ' Попробуйте силу «Сильно».'}` : `Файл уже сжат: в ${LABEL[plan.out]} он станет только больше.`;
+        } else if (out.blob.size >= it.file.size * 0.98 && normExt(it.ext) === plan.out) {
           it.status = 'skip';
           it.note = it.kind === 'pdf' ? (out.pics ? 'Картинки в PDF уже сжаты, сильнее не получается. Попробуйте силу «Сильно».' : 'В PDF почти нет картинок: текст и так весит мало, сжимать нечего.') : 'Файл уже сжат, сильнее не получается. Попробуйте силу «Сильно».';
         } else {
@@ -5910,6 +6159,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           addResult(out, it.file.size);
           it.status = 'done'; it.note = pct > 0 ? `−${pct}%` : fmtSize(out.blob.size);
           if (opts.targetKb && (it.kind === 'image' || it.kind === 'pdf') && out.blob.size > opts.targetKb * 1024) it.note += `, в ${opts.targetKb} КБ не влезло`;
+          if (it.kind === 'video' && out.res) it.note += `, ${out.res}p`;
           if (it.kind === 'video' && opts.vlimit) it.note = out.over ? `${fmtSize(out.blob.size)}: в ${opts.vlimit} МБ не влезло, обрежьте ролик` : `${fmtSize(out.blob.size)}, влезает в ${opts.vlimit} МБ`;
         }
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
