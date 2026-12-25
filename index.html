@@ -4722,24 +4722,62 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
 
   // ---------- PDF tools: merge, split, pick pages, rotate (pages are copied as they are, nothing is re-rendered) ----------
   const pdfOk = it => it.kind === 'pdf' || ((opts.ptool === 'merge' || opts.ptool === 'stamp') && it.kind === 'image' && it.ext !== 'svg');
-  async function loadPdfLib(file) {
+  // Many PDFs (bank statements, official forms) open without a password but forbid printing or copying, and some are slightly damaged.
+  // The PDF library refuses both, so on a failure qpdf first makes a clean copy. A file that really needs a password still asks for it
+  async function withPdf(file, use) {
     await need('pdflib');
-    return window.PDFLib.PDFDocument.load(await file.arrayBuffer());
+    try { return await use(await file.arrayBuffer()); }
+    catch (e) {
+      if (e instanceof Stopped || stopRequested || !file.size) throw e;
+      let r;
+      try { r = await qpdf(['--decrypt', 'IN', 'OUT'], new Uint8Array(await file.arrayBuffer())); } catch { throw e; }
+      if (/invalid password/i.test(r.log)) throw new Error('Файл защищён паролем. Снять его можно на вкладке «PDF» → «Снять пароль».');
+      if (!r.out || r.code === 2) throw e;
+      return use(r.out.slice().buffer);
+    }
   }
+  const loadPdfLib = (file, o) => withPdf(file, b => window.PDFLib.PDFDocument.load(b, o));
   const pdfBlob = async doc => new Blob([await doc.save()], { type: 'application/pdf' });
   async function imagePage(out, it) {
-    const L = window.PDFLib;
-    let img;
-    if (!it.pedit && (it.ext === 'jpg' || it.ext === 'jpeg')) img = await out.embedJpg(await it.file.arrayBuffer());
-    else if (!it.pedit && it.ext === 'png') img = await out.embedPng(await it.file.arrayBuffer());
-    else {
-      const d = await decodeItem(it);
-      try { img = await out.embedPng(await (await encodeCanvas(drawImage(d, false, 4000), 'png')).arrayBuffer()); } finally { d.done(); }
+    const put = img => {
+      // 96 px per inch, so the photo keeps its natural size on the page
+      const w = img.width * 0.75, h = img.height * 0.75;
+      out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+    };
+    // A JPG or PNG goes in untouched, unless the phone saved the photo lying on its side with a note to turn it: PDF ignores that note
+    if (!it.pedit && /^(jpe?g|jfif|png)$/.test(it.ext)) {
+      const buf = await it.file.arrayBuffer(), jpg = it.ext !== 'png';
+      if (!jpg || jpgTurn(buf) === 1) try { return put(jpg ? await out.embedJpg(buf) : await out.embedPng(buf)); } catch (e) { console.warn('embed', e); }
     }
-    // 96 px per inch, so the photo keeps its natural size on the page
-    const w = img.width * 0.75, h = img.height * 0.75;
-    out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
-    void L;
+    for (const d of /^tiff?$/.test(it.ext) && !it.pedit ? await tiffPages(it.file) : [await decodeItem(it)]) {
+      try {
+        const c = drawImage(d, false, 4000), clear = hasAlpha(c);
+        const bytes = await (await canvasBlob(c, clear ? 'image/png' : 'image/jpeg', 0.92)).arrayBuffer();
+        put(clear ? await out.embedPng(bytes) : await out.embedJpg(bytes));
+      } finally { d.done(); }
+    }
+  }
+  function hasAlpha(c) {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+    return false;
+  }
+  // The "turn me" note of a JPG (EXIF orientation, 1 = as is)
+  function jpgTurn(buf) {
+    try {
+      const v = new DataView(buf); let o = 2;
+      while (o < v.byteLength - 4) {
+        const m = v.getUint16(o), n = v.getUint16(o + 2);
+        if (m === 0xffe1 && v.getUint32(o + 4) === 0x45786966) {
+          const t = o + 10, le = v.getUint16(t) === 0x4949, d = t + v.getUint32(t + 4, le);
+          for (let i = 0, c = v.getUint16(d, le); i < c; i++) if (v.getUint16(d + 2 + i * 12, le) === 0x112) return v.getUint16(d + 10 + i * 12, le) || 1;
+          return 1;
+        }
+        if (m === 0xffda || (m & 0xff00) !== 0xff00) break;
+        o += 2 + n;
+      }
+    } catch {}
+    return 1;
   }
   // qpdf (WebAssembly) for passwords: a fresh copy per run, the 1,3 МБ program is downloaded once
   let qpdfWasm = null;
@@ -4957,7 +4995,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
   async function signPdf(it) {
     const L = window.PDFLib;
-    const out = await L.PDFDocument.load(await it.file.arrayBuffer());
+    const out = await loadPdfLib(it.file);
     const view = await openPdf(it.file);
     try {
       const pages = out.getPages();
@@ -5006,7 +5044,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
   async function stampPdf(it) {
     const L = window.PDFLib;
-    const doc = await L.PDFDocument.load(await it.file.arrayBuffer());
+    const doc = await loadPdfLib(it.file);
     const view = await openPdf(it.file);
     try {
       const text = opts.wmText.trim(), op = opts.wmOpacity / 100;
@@ -5154,7 +5192,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       if (!it.porg) { it.status = 'skip'; it.note = 'Нажмите «Страницы» и поменяйте порядок, поверните или уберите страницы'; continue; }
       it.status = 'working'; it.note = ''; renderQueue(); await tick();
       try {
-        const src = await L.PDFDocument.load(await it.file.arrayBuffer()), out = await L.PDFDocument.create();
+        const src = await loadPdfLib(it.file), out = await L.PDFDocument.create();
         const pages = await out.copyPages(src, it.porg.map(x => x.n - 1));
         pages.forEach((p, i) => { const r = it.porg[i].rot; if (r) p.setRotation(L.degrees((p.getRotation().angle + r) % 360)); out.addPage(p); });
         addResult({ name: `${baseOf(it.file.name)}${WORD('-страницы')}.pdf`, blob: new Blob([await out.save()], { type: 'application/pdf' }) }, undefined, true);
@@ -5589,7 +5627,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   async function cleanPdf(file) {
     await need('pdflib');
     const L = window.PDFLib;
-    const doc = await L.PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    const doc = await loadPdfLib(file, { updateMetadata: false });
     const ctx = doc.context, drop = (dict, key) => { const v = dict.get(L.PDFName.of(key)); if (v instanceof L.PDFRef) ctx.delete(v); dict.delete(L.PDFName.of(key)); };
     const info = ctx.trailerInfo.Info;
     if (info instanceof L.PDFRef) ctx.delete(info);
@@ -5832,9 +5870,8 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     }
     return { bytes: await doc.save({ useObjectStreams: true }), pics: pics.length - masks.size, smaller };
   }
-  async function compressPdf(item) {
-    await need('pdflib');
-    const buf = await item.file.arrayBuffer();
+  const compressPdf = item => withPdf(item.file, buf => compressPdfBytes(item, buf));
+  async function compressPdfBytes(item, buf) {
     const base = PDF_LEVEL[opts.level];
     // With a size limit, stronger settings are tried until the file fits
     const tries = [base];
