@@ -3182,7 +3182,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         // Lines are rebuilt from positions: pdf.js often gives words without the spaces between them
         let L = await pdfPageLayout(page, false);
         if (!L.lines.length && opts.ocr) { L = await ocrPdfPage(page, item, pages.length > 1 ? `стр. ${k + 1} из ${pages.length}: ` : ''); ocred++; }
-        parts.push(pdfParas(L).map(p => p.lines.map(l => l.text).reduce(joinLine, '')).join('\n\n'));
+        parts.push(parasText(pdfParas(L)));
         page.cleanup();
       }
       const text = parts.join('\n\n').trim();
@@ -3223,8 +3223,92 @@ details.more-help[open] { display: grid; gap: 8px; }
       if (size < 1) continue;
       items.push({ s: it.str, x: t[4], y: t[5], w: Math.abs(it.width) || it.str.length * size * 0.5, size, ...style(it.fontName) });
     }
-    const out = layoutFromItems(items, W, H);
+    // Filled-in form fields are not part of the page text, they are kept apart
+    for (const a of await page.getAnnotations().catch(() => [])) {
+      const v = Array.isArray(a.fieldValue) ? a.fieldValue.join(', ') : a.fieldValue;
+      if (a.subtype !== 'Widget' || a.hidden || !['Tx', 'Ch'].includes(a.fieldType) || typeof v !== 'string' || !v.trim()) continue;
+      const q = vp.convertToViewportRectangle(a.rect), x0 = Math.min(q[0], q[2]), y1 = Math.max(q[1], q[3]), h = Math.abs(q[3] - q[1]), w = Math.abs(q[2] - q[0]);
+      const rows = v.split(/\r\n?|\n/), size = Math.min(12, Math.max(6, h / rows.length * 0.7));
+      rows.forEach((t, i) => { if (t.trim()) items.push({ s: t, x: x0 + 2, y: y1 - h + size * (1.15 * i + 1), w: Math.min(w, t.length * size * 0.5), size, b: false, i: false, f: 'Arial' }); });
+    }
+    const tables = withImages ? ruledTables(ops, vp, items) : [];
+    const out = layoutFromItems(tables.length ? items.filter(it => !it.cell) : items, W, H);
+    out.tables = tables;
     if (withImages) out.images = await pdfPageImages(page, ops, vp, out.lines.length > 0);
+    return out;
+  }
+  // Tables drawn with lines: the lines make a grid, the words fall into its cells, a missing line between cells joins them
+  function ruledTables(ops, vp, items) {
+    const lib = window.pdfjsLib, O = lib.OPS, U = lib.Util, hs = [], vs = [];
+    const add = (p, q) => {
+      if (Math.abs(p[1] - q[1]) < 1.2 && Math.abs(p[0] - q[0]) > 4) hs.push({ at: (p[1] + q[1]) / 2, a: Math.min(p[0], q[0]), b: Math.max(p[0], q[0]) });
+      else if (Math.abs(p[0] - q[0]) < 1.2 && Math.abs(p[1] - q[1]) > 4) vs.push({ at: (p[0] + q[0]) / 2, a: Math.min(p[1], q[1]), b: Math.max(p[1], q[1]) });
+    };
+    let m = [1, 0, 0, 1, 0, 0]; const stack = [];
+    const STROKE = new Set([O.stroke, O.closeStroke, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]), FILL = new Set([O.fill, O.eoFill]);
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i], a = ops.argsArray[i];
+      if (fn === O.save) stack.push(m);
+      else if (fn === O.restore) m = stack.pop() || m;
+      else if (fn === O.transform) m = U.transform(m, a);
+      else if (fn === O.paintFormXObjectBegin) { stack.push(m); if (a && Array.isArray(a[0]) && a[0].length === 6) m = U.transform(m, a[0]); }
+      else if (fn === O.paintFormXObjectEnd) m = stack.pop() || m;
+      else if (fn === O.constructPath && a && a[0]) {
+        const next = ops.fnArray.slice(i + 1, i + 4).find(f => STROKE.has(f) || FILL.has(f) || f === O.endPath || f === O.constructPath);
+        const stroke = STROKE.has(next), fill = FILL.has(next);
+        if (!stroke && !fill) continue;
+        const P = (x, y) => U.applyTransform(U.applyTransform([x, y], m), vp.transform);
+        let k = 0, cur = null, from = null; const c = a[1];
+        for (const op of a[0]) {
+          if (op === O.rectangle) {
+            const [x, y, w, h] = [c[k], c[k + 1], c[k + 2], c[k + 3]]; k += 4;
+            const q = [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)], W = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), H = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
+            if (Math.min(W, H) < 2.5) { const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2]; if (W > H) add(mid(q[0], q[3]), mid(q[1], q[2])); else add(mid(q[0], q[1]), mid(q[3], q[2])); }
+            else if (stroke) for (let j = 0; j < 4; j++) add(q[j], q[(j + 1) % 4]);
+          } else if (op === O.moveTo) { cur = from = P(c[k], c[k + 1]); k += 2; }
+          else if (op === O.lineTo) { const q = P(c[k], c[k + 1]); k += 2; if (stroke && cur) add(cur, q); cur = q; }
+          else if (op === O.curveTo) { cur = P(c[k + 4], c[k + 5]); k += 6; }
+          else if (op === O.curveTo2 || op === O.curveTo3) { cur = P(c[k + 2], c[k + 3]); k += 4; }
+          else if (op === O.closePath && stroke && cur && from) add(cur, from);
+        }
+      }
+    }
+    if (hs.length < 2 || vs.length < 2 || hs.length + vs.length > 6000) return [];
+    // Lines that touch belong to one table
+    const all = [...hs.map(l => ({ ...l, h: true })), ...vs.map(l => ({ ...l, h: false }))], root = all.map((_, i) => i), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+    for (let i = 0; i < hs.length; i++) for (let j = hs.length; j < all.length; j++) { const h = all[i], v = all[j]; if (v.at > h.a - 2 && v.at < h.b + 2 && h.at > v.a - 2 && h.at < v.b + 2) root[find(i)] = find(j); }
+    const groups = new Map(); all.forEach((l, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(l); });
+    const marks = list => { const o = []; for (const v of list.sort((x, y) => x - y)) if (!o.length || v - o[o.length - 1] > 3) o.push(v); return o; };
+    const out = [];
+    for (const g of groups.values()) {
+      const H = g.filter(l => l.h), V = g.filter(l => !l.h), ys = marks(H.map(l => l.at)), xs = marks(V.map(l => l.at)), R = ys.length - 1, C = xs.length - 1;
+      if (R < 1 || C < 1 || R * C < 2 || C > 40) continue;
+      const covers = (list, at, mid) => list.some(l => Math.abs(l.at - at) < 3 && l.a - 1.5 < mid && l.b + 1.5 > mid);
+      const wall = (r, c) => covers(V, xs[c + 1], (ys[r] + ys[r + 1]) / 2), floor = (r, c) => covers(H, ys[r + 1], (xs[c] + xs[c + 1]) / 2);
+      const taken = Array.from({ length: R }, () => Array(C).fill(false)), rows = [];
+      let words = 0;
+      for (let rr = 0; rr < R; rr++) {
+        const row = [];
+        for (let c = 0; c < C; c++) {
+          if (taken[rr][c]) continue;
+          let cs = 1, rs = 1;
+          while (c + cs < C && !taken[rr][c + cs] && !wall(rr, c + cs - 1)) cs++;
+          const open = q => { for (let j = c; j < c + cs; j++) if (floor(q, j)) return false; return true; };
+          while (rr + rs < R && open(rr + rs - 1)) rs++;
+          for (let y = rr; y < rr + rs; y++) for (let x = c; x < c + cs; x++) taken[y][x] = true;
+          const x0 = xs[c], x1 = xs[c + cs], y0 = ys[rr], y1 = ys[rr + rs];
+          const inside = items.filter(it => { const mx = it.x + Math.min(it.w, x1 - x0) / 2, my = it.y - it.size * 0.3; return mx > x0 && mx < x1 && my > y0 && my < y1; });
+          words += inside.length;
+          row.push({ cs, rs, x0, x1, inside });
+        }
+        rows.push(row);
+      }
+      // A frame around the page or a chart is not a table: cells must hold words, and more than one of them
+      const full = rows.flat().filter(c => c.inside.length).length;
+      if (full < 2 || words < 2 || (R * C > 6 && full < rows.flat().length * 0.12)) continue;
+      rows.flat().forEach(c => { c.inside.forEach(it => { it.cell = true; }); c.lines = layoutFromItems(c.inside, c.x1 - c.x0, 1).lines; });
+      out.push({ x0: xs[0], x1: xs[C], y0: ys[0], y1: ys[R], xs, rows: rows.filter(q => q.length) });
+    }
     return out;
   }
   // Words with positions (from a PDF's text layer or from OCR) → lines in reading order, on a page of W x H points
@@ -3261,13 +3345,16 @@ details.more-help[open] { display: grid; gap: 8px; }
     const mkLine = (its, y, L, R) => {
       const size = Math.max(...its.map(i => i.size));
       const gaps = its.slice(1).map((it, k) => it.x - ex(its[k])).filter(g => g > size * 0.15);
-      const justified = its[0].x - L < size && R - ex(its[its.length - 1]) < size * 1.5 && gaps.length && Math.max(...gaps) < Math.min(...gaps) * 1.6 + size * 0.3;
-      const ln = { y, size, x0: its[0].x, x1: Math.max(...its.map(ex)), runs: [], last: ' ', tab: false, L, R };
+      const justified = its[0].x - L < size && R - ex(its[its.length - 1]) < size * 1.5 && gaps.length && Math.max(...gaps) < Math.min(...gaps) * 1.6 + size * 0.3 && Math.max(...gaps) < size * 4;
+      const ln = { y, size, x0: its[0].x, x1: Math.max(...its.map(ex)), runs: [], last: ' ', tab: false, L, R, cells: [] };
+      const cell = it => { ln.cells.push({ x0: it.x, x1: ex(it), runs: [], last: ' ' }); };
+      cell(its[0]);
       its.forEach((it, k) => {
         const gap = k ? it.x - ex(its[k - 1]) : 0;
-        if (k && gap > size * 2.2 && !justified) { addRun(ln, '\t', it); ln.tab = true; }
-        else if (k && gap > Math.min(it.size, size) * 0.15 && !/\s$/.test(ln.last) && !/^\s/.test(it.s)) addRun(ln, ' ', it);
+        if (k && gap > size * 2.2 && !justified) { addRun(ln, '\t', it); ln.tab = true; cell(it); }
+        else if (k && gap > Math.min(it.size, size) * 0.15 && !/\s$/.test(ln.last) && !/^\s/.test(it.s)) { addRun(ln, ' ', it); addRun(ln.cells[ln.cells.length - 1], ' ', it); }
         addRun(ln, it.s, it);
+        const cl = ln.cells[ln.cells.length - 1]; addRun(cl, it.s, it); cl.x1 = Math.max(cl.x1, ex(it));
       });
       return ln;
     };
@@ -3327,6 +3414,12 @@ details.more-help[open] { display: grid; gap: 8px; }
       else { p = { lines: [l], minX: l.x0, maxX: l.x1, size: l.size, lead: null }; paras.push(p); }
     }
     return paras;
+  }
+  // Paragraphs → plain text: an empty line between paragraphs, table rows right under each other
+  function parasText(paras) {
+    let out = '', was = false;
+    paras.forEach((p, i) => { const tab = p.lines[0].tab; out += (i ? (tab && was ? '\n' : '\n\n') : '') + p.lines.map(l => l.text).reduce(joinLine, ''); was = tab; });
+    return out;
   }
   // Pictures: follow the drawing commands to learn where each image lands on the page, then cut it from a render
   async function pdfPageImages(page, ops, vp, hasText) {
@@ -3398,9 +3491,45 @@ details.more-help[open] { display: grid; gap: 8px; }
     return ocrWorker;
   }
   function ocrAbort() { if (ocrWorker) { const w = ocrWorker; ocrWorker = null; w.then(x => x.terminate()).catch(() => {}); } }
+  // Table grids confuse the recogniser so much that it skips the words inside. Long thin dark strokes are painted over first
+  function eraseLines(c) {
+    const W = c.width, H = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    if (W * H > 40e6) return;
+    const img = g.getImageData(0, 0, W, H), d = img.data, L = new Uint8Array(W * H);
+    let sum = 0; for (let i = 0; i < L.length; i++) { L[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; sum += L[i]; }
+    const dark = Math.min(170, sum / L.length * 0.75), T = Math.max(4, Math.round(W / 260)), hits = [];
+    const scan = (n, m, at, min) => {
+      for (let a = 0; a < n; a++) {
+        let from = -1, gap = 0;
+        for (let b = 0; b <= m; b++) {
+          const on = b < m && L[at(a, b)] < dark;
+          if (on) { if (from < 0) from = b; gap = 0; continue; }
+          if (from < 0 || (b < m && ++gap <= 3)) continue;
+          const to = b - gap;
+          if (to - from >= min) {
+            // a stroke, not the edge of a photo: light a few pixels above and below
+            let thin = 0, seen = 0;
+            for (let x = from; x < to; x += 7) { seen++; if ((a - T < 0 || L[at(a - T, x)] >= dark) && (a + T >= n || L[at(a + T, x)] >= dark)) thin++; }
+            if (thin > seen * 0.7) hits.push([a, from, to, at]);
+          }
+          from = -1; gap = 0;
+        }
+      }
+    };
+    scan(H, W, (a, b) => a * W + b, Math.max(90, W * 0.05));
+    scan(W, H, (a, b) => b * W + a, Math.max(60, W * 0.022));
+    if (!hits.length) return;
+    const paper = [...L].filter((_, i) => i % 997 === 0).sort((x, y) => x - y), white = paper[Math.floor(paper.length * 0.8)] || 255;
+    for (const [a, from, to, at] of hits) {
+      const n = at(1, 0) === W ? H : W;
+      for (let s = -1; s <= 1; s++) { const q = a + s; if (q < 0 || q >= n) continue; for (let x = from; x < to; x++) { const i = at(q, x) * 4; d[i] = d[i + 1] = d[i + 2] = white; } }
+    }
+    g.putImageData(img, 0, 0);
+  }
   // Picture → page layout (the same lines as a PDF text layer gives), k = points per pixel
   async function ocrLayout(canvas, k, W, H, item, label) {
     const w = await raceStop(ocrStart(item));
+    try { eraseLines(canvas); } catch (e) { console.warn('lines', e); }
     ocrCtx = { item, label };
     let res;
     try { res = await raceStop(w.recognize(canvas, {}, { blocks: true, text: false, hocr: false, tsv: false })); }
@@ -3410,8 +3539,10 @@ details.more-help[open] { display: grid; gap: 8px; }
       const rh = (ln.rowAttributes && ln.rowAttributes.row_height) || (ln.bbox.y1 - ln.bbox.y0);
       // Words of one Tesseract line share one baseline, so a slightly tilted photo doesn't break the line apart
       const bl = ln.baseline, y = bl && bl.y0 > 0 ? (bl.y0 + bl.y1) / 2 : ln.bbox.y1;
-      const words = ln.words.filter(wd => { const t = (wd.text || '').trim(); return t && !(wd.confidence < 25 && t.length < 3); }); // specks and noise
-      if (words.length) lines.push({ size: Math.max(4, rh * k * 1.05), y: y * k, words });
+      const words = ln.words.filter(wd => { const t = (wd.text || '').trim(); return t && wd.confidence >= 35 && !(wd.confidence < 60 && t.length < 3) && !/^[|\[\]{}_\\/~=]+$/.test(t); }); // specks, table lines and noise
+      // A photo or a drawing on the page also gets "read": such lines are short scraps the recogniser itself is unsure of
+      const len = words.reduce((n, wd) => n + wd.text.trim().length, 0), sure = words.reduce((n, wd) => n + wd.confidence * wd.text.trim().length, 0) / Math.max(1, len);
+      if (words.length && sure >= (len < 3 ? 93 : len < 6 ? 75 : len < 12 ? 62 : 50)) lines.push({ size: Math.max(4, rh * k * 1.05), y: y * k, words });
     }
     // Sizes read off a picture wobble from line to line: the ones close to the usual size are set to it
     const body = median(lines.map(l => l.size));
@@ -3446,7 +3577,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     c.width = c.height = 0;
     if (!L.lines.length) throw new Error('Текст на картинке не нашёлся. Нужна чёткая фотография документа или скриншот с текстом.');
     const base = baseOf(item.file.name);
-    if (target === 'txt') return [{ name: `${base}.txt`, blob: textBlob(pdfParas(L).map(p => p.lines.map(l => l.text).reduce(joinLine, '')).join('\n\n') + '\n', 'text/plain') }];
+    if (target === 'txt') return [{ name: `${base}.txt`, blob: textBlob(parasText(pdfParas(L)) + '\n', 'text/plain') }];
     return [{ name: `${base}.docx`, blob: await layoutsToDocx([L], base) }];
   }
 
@@ -3462,13 +3593,13 @@ details.more-help[open] { display: grid; gap: 8px; }
         const page = await doc.getPage(pages[k]);
         let L = await pdfPageLayout(page, true);
         // A scanned page: its text is recognised and goes into Word as text instead of a picture of the page
-        if (!L.lines.length && opts.ocr) { L = await ocrPdfPage(page, item, `стр. ${k + 1} из ${pages.length}: `); item.pdfOcr = (item.pdfOcr || 0) + 1; }
+        if (!L.lines.length && !L.tables.length && opts.ocr) { L = await ocrPdfPage(page, item, `стр. ${k + 1} из ${pages.length}: `); item.pdfOcr = (item.pdfOcr || 0) + 1; }
         layouts.push(L);
         page.cleanup();
         await tick();
       }
     } finally { doc.destroy(); }
-    if (!layouts.some(L => L.lines.length || L.images.length)) throw new Error(opts.ocr ? 'Текст на страницах не нашёлся: возможно, скан слишком бледный или на нём нет надписей.' : 'В PDF не нашлось ни текста, ни картинок.');
+    if (!layouts.some(L => L.lines.length || L.images.length || (L.tables || []).length)) throw new Error(opts.ocr ? 'Текст на страницах не нашёлся: возможно, скан слишком бледный или на нём нет надписей.' : 'В PDF не нашлось ни текста, ни картинок.');
     const blob = await layoutsToDocx(layouts, baseOf(item.file.name), item);
     return [{ name: `${baseOf(item.file.name)}.docx`, blob }];
   }
@@ -3478,7 +3609,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     const D = window.docx;
     // The most common text size is the body; clearly bigger and shorter paragraphs become headings
     const weight = {};
-    layouts.forEach(L => L.lines.forEach(l => l.runs.forEach(r => { weight[r.size] = (weight[r.size] || 0) + r.t.length; })));
+    layouts.forEach(L => [...L.lines, ...(L.tables || []).flatMap(t => t.rows.flat().flatMap(c => c.lines))].forEach(l => l.runs.forEach(r => { weight[r.size] = (weight[r.size] || 0) + r.t.length; })));
     const body = +Object.keys(weight).sort((a, b) => weight[b] - weight[a])[0] || 11;
     const tw = pt => Math.round(pt * 20);
     let scans = 0;
@@ -3489,7 +3620,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       const right = Math.min(108, Math.max(28, xe.length ? L.W - Math.max(...xe) : 56));
       const top = Math.min(90, Math.max(24, L.lines.length ? L.lines[0].y - L.lines[0].size * 1.2 : 40));
       const content = L.W - left - right;
-      if (!L.lines.length && L.images.length) scans++;
+      if (!L.lines.length && !(L.tables || []).length && L.images.length) scans++;
       // Paragraphs keep their reading order (columns!); each picture goes before the first paragraph below it in its column
       const blocks = paras.map(p => ({ y: p.lines[0].y - p.size, x0: p.minX, x1: p.maxX, p }));
       for (const im of [...L.images].sort((a, b) => a.y0 - b.y0)) {
@@ -3497,8 +3628,49 @@ details.more-help[open] { display: grid; gap: 8px; }
         if (at < 0) at = blocks.findIndex(b => b.p && b.y >= im.y0);
         blocks.splice(at < 0 ? blocks.length : at, 0, { y: im.y0, im });
       }
+      // Rows of short pieces one under another without drawn lines are a table too, just without borders
+      for (let i = 0; i < blocks.length; i++) {
+        const l0 = blocks[i].p && blocks[i].p.lines.length === 1 && blocks[i].p.lines[0];
+        if (!l0 || !l0.tab) continue;
+        const starts = l0.cells.map(c => c.x0), ends = l0.cells.map(c => c.x1), rows = [l0];
+        for (let j = i + 1; j < blocks.length; j++) {
+          const l = blocks[j].p && blocks[j].p.lines.length === 1 && blocks[j].p.lines[0], prev = rows[rows.length - 1];
+          if (!l || !l.tab || l.cells.length !== starts.length || l.y - prev.y > prev.size * 3.2 || l.y < prev.y) break;
+          if (!l.cells.every((c, k) => Math.abs(c.x0 - starts[k]) < l.size * 1.5 || Math.abs(c.x1 - ends[k]) < l.size * 1.5)) break;
+          rows.push(l);
+        }
+        if (rows.length < 2) continue;
+        const n = starts.length, xs = Array.from({ length: n }, (_, k) => k ? Math.min(...rows.map(q => q.cells[k].x0)) - 3 : l0.L);
+        xs.push(Math.max(l0.R, ...rows.map(q => q.cells[n - 1].x1)));
+        blocks.splice(i, rows.length, { y: l0.y - l0.size, x0: xs[0], x1: xs[n], t: { bare: true, xs, x0: xs[0], x1: xs[n], y1: rows[rows.length - 1].y, rows: rows.map(q => q.cells.map((c, k) => ({ cs: 1, rs: 1, x0: xs[k], x1: xs[k + 1], lines: [{ ...q, cells: [], tab: false, runs: c.runs, text: c.runs.map(z => z.t).join('') }] }))) } });
+      }
+      for (const t of L.tables || []) {
+        const at = blocks.findIndex(b => b.y >= t.y0 - 2);
+        blocks.splice(at < 0 ? blocks.length : at, 0, { y: t.y0, x0: t.x0, x1: t.x1, t });
+      }
+      const pieces = rs => rs.flatMap(z => z.t.split('\t').flatMap((q, j) => [...(j ? [new D.TextRun({ children: [new D.Tab()] })] : []), ...(q ? [new D.TextRun({ text: noCtl(q), bold: z.b || undefined, italics: z.i || undefined, font: z.f, size: Math.round(Math.min(72, Math.max(6, z.size)) * 2) })] : [])]));
+      const wordTable = t => {
+        const k = Math.min(1, content / (t.x1 - t.x0)), none = { style: D.BorderStyle.NONE, size: 0, color: 'auto' };
+        return new D.Table({
+          width: { size: tw((t.x1 - t.x0) * k), type: D.WidthType.DXA }, layout: D.TableLayoutType.FIXED,
+          indent: t.x0 - left > 6 && t.x1 - left < content + 6 ? { size: tw(t.x0 - left), type: D.WidthType.DXA } : undefined,
+          columnWidths: t.xs.slice(1).map((x, i) => tw((x - t.xs[i]) * k)),
+          borders: t.bare ? { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none } : undefined,
+          margins: t.bare ? { left: 0, right: 60 } : { left: 80, right: 80, top: 20, bottom: 20 },
+          rows: t.rows.map(row => new D.TableRow({ children: row.map(c => {
+            const ps = pdfParas({ lines: c.lines });
+            const kids = ps.map(p => {
+              const runs = []; p.lines.forEach((l, i) => { if (i) runs.push({ ...l.runs[0], t: ' ' }); runs.push(...l.runs); });
+              const lg = p.minX - c.x0, rg = c.x1 - p.maxX, wide = c.x1 - c.x0;
+              return new D.Paragraph({ children: pieces(runs), alignment: t.bare ? undefined : lg > p.size && Math.abs(lg - rg) < Math.max(4, wide * 0.06) ? D.AlignmentType.CENTER : lg > wide * 0.3 && rg < p.size ? D.AlignmentType.RIGHT : undefined });
+            });
+            return new D.TableCell({ columnSpan: c.cs > 1 ? c.cs : undefined, rowSpan: c.rs > 1 ? c.rs : undefined, width: { size: tw((c.x1 - c.x0) * k), type: D.WidthType.DXA }, children: kids.length ? kids : [new D.Paragraph({})] });
+          }) })),
+        });
+      };
       let lastY = null;
-      const children = blocks.map(bk => {
+      const children = blocks.flatMap(bk => {
+        if (bk.t) { lastY = bk.t.y1; return [wordTable(bk.t), new D.Paragraph({ children: [new D.TextRun({ text: '', size: 8 })], spacing: { before: 0, after: 0 } })]; }
         if (bk.im) {
           const im = bk.im, k = Math.min(1, content / (im.x1 - im.x0), (L.H - 72) / (im.y1 - im.y0));
           const w = (im.x1 - im.x0) * k, h = (im.y1 - im.y0) * k;
