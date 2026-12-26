@@ -662,6 +662,34 @@ details.more-help[open] { display: grid; gap: 8px; }
           </div>
           <p class="hint">Авто: если из одного файла выходит больше 10 файлов, они упаковываются в один ZIP. Так удобно скачивать PDF на сотни страниц.</p>
         </div>
+        <div class="set" data-cats="video:mp4,mov,webm,mkv">
+          <h3>Видео</h3>
+          <div class="field">
+            <span id="cvh-label">Разрешение</span>
+            <div class="seg" role="group" aria-labelledby="cvh-label" id="cvh">
+              <button type="button" data-v="0" aria-pressed="true">Как было</button><button type="button" data-v="1080" aria-pressed="false">1080p</button><button type="button" data-v="720" aria-pressed="false">720p</button><button type="button" data-v="480" aria-pressed="false">480p</button>
+            </div>
+          </div>
+          <div class="field">
+            <span id="cvfps-label">Кадров в секунду</span>
+            <div class="seg" role="group" aria-labelledby="cvfps-label" id="cvfps">
+              <button type="button" data-v="0" aria-pressed="true">Как было</button><button type="button" data-v="60" aria-pressed="false">60</button><button type="button" data-v="30" aria-pressed="false">30</button><button type="button" data-v="24" aria-pressed="false">24</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="cvmute"> Убрать звук</label>
+          <p class="hint">Больше исходного видео не станет: настройки только уменьшают. Повернуть, ускорить или обрезать кадр можно на вкладке «Обрезка».</p>
+        </div>
+        <div class="set" data-cats="audio:mp3,m4a,ogg video:mp3,m4a,ogg">
+          <h3>Качество звука</h3>
+          <div class="field">
+            <span id="abr-label">Битрейт, кбит/с</span>
+            <div class="seg" role="group" aria-labelledby="abr-label" id="abr">
+              <button type="button" data-v="0" aria-pressed="true">Авто</button><button type="button" data-v="128" aria-pressed="false">128</button><button type="button" data-v="192" aria-pressed="false">192</button><button type="button" data-v="256" aria-pressed="false">256</button><button type="button" data-v="320" aria-pressed="false">320</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="mono"> Один канал (моно)</label>
+          <p class="hint">Авто берёт столько, сколько нужно исходной записи. Для речи хватает 128 и моно, для музыки ставьте 256–320.</p>
+        </div>
         <div class="set" data-cats="video:gif">
           <h3>Видео в GIF</h3>
           <div class="field">
@@ -957,6 +985,8 @@ details.more-help[open] { display: grid; gap: 8px; }
             <button type="button" data-v="frames" aria-pressed="true">Кадры из видео</button>
             <button type="button" data-v="collage" aria-pressed="false">Склеить фото</button>
             <button type="button" data-v="favicon" aria-pressed="false">Значки сайта</button>
+            <button type="button" data-v="ajoin" aria-pressed="false">Склеить аудио</button>
+            <button type="button" data-v="vjoin" aria-pressed="false">Склеить видео</button>
           </div>
           <p class="hint" id="xtool-hint"></p>
         </div>
@@ -984,6 +1014,22 @@ details.more-help[open] { display: grid; gap: 8px; }
             </div></div>
           <div class="field-row"><label for="cl-bg">Цвет фона</label><input type="color" id="cl-bg" value="#ffffff"></div>
           <p class="hint">Фото складываются в том порядке, в каком стоят в очереди. Сверху вниз удобно для длинных скриншотов переписки, сеткой — для подборки фото.</p>
+        </div>
+        <div class="set" id="x-ajoin" hidden>
+          <h3>Склейка аудио</h3>
+          <div class="field"><span id="jfmt-label">Формат результата</span>
+            <div class="seg" role="group" aria-labelledby="jfmt-label" id="jfmt">
+              <button type="button" data-v="mp3" aria-pressed="true">MP3</button><button type="button" data-v="m4a" aria-pressed="false">M4A</button><button type="button" data-v="wav" aria-pressed="false">WAV</button>
+            </div></div>
+          <div class="field"><span id="jfade-label">Плавный переход</span>
+            <div class="seg words" role="group" aria-labelledby="jfade-label" id="jfade">
+              <button type="button" data-v="0" aria-pressed="true">Нет</button><button type="button" data-v="2" aria-pressed="false">2 с</button><button type="button" data-v="5" aria-pressed="false">5 с</button>
+            </div></div>
+          <p class="hint">Порядок меняется стрелками у файлов. С переходом конец одной записи накладывается на начало следующей. Из видео берётся звук.</p>
+        </div>
+        <div class="set" id="x-vjoin" hidden>
+          <h3>Склейка видео</h3>
+          <p class="hint">Ролики пойдут друг за другом в одном MP4, порядок меняется стрелками. Размер берётся от самого крупного ролика того же положения, что и первый, остальные вписываются с полями. Если у ролика нет звука, на его месте будет тишина.</p>
         </div>
         <div class="set" id="x-favicon" hidden>
           <h3>Значки сайта</h3>
@@ -1017,9 +1063,61 @@ details.more-help[open] { display: grid; gap: 8px; }
       <!-- Trim mode -->
       <div data-for="trim" hidden>
         <div class="set">
-          <h3>Обрезка аудио и видео</h3>
+          <h3>Обрезка и правка</h3>
           <p class="hint">Для каждого файла откроется шкала. Тяните края выбранного участка или впишите время, например 1:23.5. Участок можно прослушать до сохранения (у видео играет звук).</p>
           <p class="hint">Формат результата выбирается справа от файла. По умолчанию остаётся тот же, что был.</p>
+          <div class="field">
+            <span id="tmode-label">Выбранный участок</span>
+            <div class="seg words" role="group" aria-labelledby="tmode-label" id="tmode">
+              <button type="button" data-v="keep" aria-pressed="true">Оставить</button>
+              <button type="button" data-v="cut" aria-pressed="false">Вырезать</button>
+            </div>
+            <p class="hint">«Вырезать» убирает кусок из середины, а начало и конец склеивает.</p>
+          </div>
+        </div>
+        <div class="set">
+          <h3>Звук</h3>
+          <div class="field">
+            <span id="fadein-label">Плавное начало</span>
+            <div class="seg words" role="group" aria-labelledby="fadein-label" id="fadein">
+              <button type="button" data-v="0" aria-pressed="true">Нет</button><button type="button" data-v="1" aria-pressed="false">1 с</button><button type="button" data-v="3" aria-pressed="false">3 с</button><button type="button" data-v="5" aria-pressed="false">5 с</button>
+            </div>
+          </div>
+          <div class="field">
+            <span id="fadeout-label">Плавное затихание</span>
+            <div class="seg words" role="group" aria-labelledby="fadeout-label" id="fadeout">
+              <button type="button" data-v="0" aria-pressed="true">Нет</button><button type="button" data-v="1" aria-pressed="false">1 с</button><button type="button" data-v="3" aria-pressed="false">3 с</button><button type="button" data-v="5" aria-pressed="false">5 с</button>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="vol">Громкость</label><output id="vol-out">100%</output></div>
+            <input type="range" id="vol" min="10" max="300" step="5" value="100">
+          </div>
+          <label class="check"><input type="checkbox" id="norm"> Выровнять громкость: тихие записи станут слышны, громкие не будут бить по ушам</label>
+          <div class="field">
+            <span id="speed-label">Скорость</span>
+            <div class="seg" role="group" aria-labelledby="speed-label" id="speed">
+              <button type="button" data-v="0.5" aria-pressed="false">0,5×</button><button type="button" data-v="0.75" aria-pressed="false">0,75×</button><button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="1.25" aria-pressed="false">1,25×</button><button type="button" data-v="1.5" aria-pressed="false">1,5×</button><button type="button" data-v="2" aria-pressed="false">2×</button>
+            </div>
+            <p class="hint">Голос не становится выше или ниже. У видео меняется и картинка.</p>
+          </div>
+        </div>
+        <div class="set" data-cats="video">
+          <h3>Картинка видео</h3>
+          <div class="field">
+            <span id="vrot-label">Повернуть по часовой стрелке</span>
+            <div class="seg" role="group" aria-labelledby="vrot-label" id="vrot">
+              <button type="button" data-v="0" aria-pressed="true">Нет</button><button type="button" data-v="90" aria-pressed="false">90°</button><button type="button" data-v="180" aria-pressed="false">180°</button><button type="button" data-v="270" aria-pressed="false">270°</button>
+            </div>
+          </div>
+          <div class="field">
+            <span id="vcrop-label">Обрезать кадр по центру</span>
+            <div class="seg" role="group" aria-labelledby="vcrop-label" id="vcrop">
+              <button type="button" data-v="none" aria-pressed="true">Нет</button><button type="button" data-v="9:16" aria-pressed="false">9:16</button><button type="button" data-v="1:1" aria-pressed="false">1:1</button><button type="button" data-v="4:5" aria-pressed="false">4:5</button><button type="button" data-v="16:9" aria-pressed="false">16:9</button>
+            </div>
+            <p class="hint">9:16 — для историй, Shorts и TikTok.</p>
+          </div>
+          <label class="check"><input type="checkbox" id="vflip"> Отразить зеркально</label>
         </div>
       </div>
       <!-- Metadata -->
@@ -1322,7 +1420,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     return list.filter(t => t !== e || keepOwn);
   }
   // A file taken from a link isn't on the disk yet, so its own format is offered too: it is saved as is
-  const targetsOf = it => targetsFor(it.ext, it.kind, !!it.link, it.frames);
+  const isAv = it => it.kind === 'audio' || it.kind === 'video'; // video and sound can stay in their format: to change the size, frames or bitrate
+  const targetsOf = it => targetsFor(it.ext, it.kind, !!it.link || isAv(it), it.frames);
   const DEFAULT = { png: 'jpg', heic: 'jpg', heif: 'jpg', pdf: 'png', csv: 'xlsx', tsv: 'xlsx', json: 'xlsx', md: 'docx', html: 'md', docx: 'pdf', txt: 'docx', mp4: 'mp3', mov: 'mp4', mkv: 'mp4', webm: 'mp4', mp3: 'wav' };
   function defaultTarget(ext, kind) {
     const t = targetsFor(ext, kind);
@@ -1390,7 +1489,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   let pixelNote = false;
 
   // ---------- Settings ----------
-  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', bgcrop: 'none', bgshadow: false, bgv: 0, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
+  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', bgcrop: 'none', bgshadow: false, bgv: 0, tmode: 'keep', fadeIn: 0, fadeOut: 0, vol: 100, norm: false, speed: 1, vrot: 0, vflip: false, vcrop: 'none', jfmt: 'mp3', jfade: 0, cvh: 0, cvfps: 0, cvmute: false, abr: 0, mono: false, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('formater-opts') || 'null'); } catch { return null; } },
     set(v) { try { localStorage.setItem('formater-opts', JSON.stringify(v)); } catch {} },
@@ -1542,6 +1641,14 @@ details.more-help[open] { display: grid; gap: 8px; }
     $('bgnew-hint').textContent = BGNEW_HINT[opts.bgnew] || '';
   }
   bindSeg('bgnew', 'bgnew', String, () => { bgnewUi(); bgRedo(); });
+  const trimRedo = () => { if (opts.mode === 'trim') { resetDone(); renderQueue(); } };
+  bindSeg('tmode', 'tmode', String, trimRedo); bindSeg('fadein', 'fadeIn', Number, trimRedo); bindSeg('fadeout', 'fadeOut', Number, trimRedo); bindSeg('speed', 'speed', Number, trimRedo);
+  bindSeg('vrot', 'vrot', Number, trimRedo); bindSeg('vcrop', 'vcrop', String, trimRedo); bindCheck('norm', 'norm', trimRedo); bindCheck('vflip', 'vflip', trimRedo);
+  const volUi = () => { $('vol').value = opts.vol; $('vol-out').textContent = `${opts.vol}%`; }; syncers.push(volUi); volUi();
+  $('vol').addEventListener('input', e => { opts.vol = +e.target.value; volUi(); store.set(opts); }); $('vol').addEventListener('change', trimRedo);
+  const convRedo = () => { if (opts.mode === 'convert') { resetDone(); renderQueue(); } };
+  bindSeg('cvh', 'cvh', Number, convRedo); bindSeg('cvfps', 'cvfps', Number, convRedo); bindSeg('abr', 'abr', Number, convRedo); bindCheck('cvmute', 'cvmute', convRedo); bindCheck('mono', 'mono', convRedo);
+  bindSeg('jfmt', 'jfmt', String); bindSeg('jfade', 'jfade', Number);
   bindSeg('bgcrop', 'bgcrop', String, () => bgRedo());
   bindCheck('bgshadow', 'bgshadow', () => bgRedo());
   $('bgfill').addEventListener('input', e => { opts.bgfill = e.target.value; store.set(opts); });
@@ -1624,9 +1731,9 @@ details.more-help[open] { display: grid; gap: 8px; }
     setGoLabel();
     $('bulk-wrap').hidden = m !== 'convert';
     $('url-add').hidden = !['convert', 'compress', 'trim'].includes(m);
-    $('drop-title').textContent = m === 'tools' ? (opts.xtool === 'frames' ? (COARSE ? 'Выберите видео' : 'Перетащите видео сюда') : (COARSE ? 'Выберите фото' : 'Перетащите фото сюда')) : m === 'up' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'meta' ? (COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда') : m === 'pdf' ? (COARSE ? 'Выберите PDF или картинки' : 'Перетащите PDF или картинки сюда') : m === 'bg' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'trim' ? (COARSE ? 'Выберите аудио или видео' : 'Перетащите аудио или видео сюда') : COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда';
+    $('drop-title').textContent = m === 'tools' ? (opts.xtool === 'ajoin' ? (COARSE ? 'Выберите аудио' : 'Перетащите аудио сюда') : opts.xtool === 'vjoin' || opts.xtool === 'frames' ? (COARSE ? 'Выберите видео' : 'Перетащите видео сюда') : (COARSE ? 'Выберите фото' : 'Перетащите фото сюда')) : m === 'up' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'meta' ? (COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда') : m === 'pdf' ? (COARSE ? 'Выберите PDF или картинки' : 'Перетащите PDF или картинки сюда') : m === 'bg' ? (COARSE ? 'Выберите фото' : 'Перетащите фото сюда') : m === 'trim' ? (COARSE ? 'Выберите аудио или видео' : 'Перетащите аудио или видео сюда') : COARSE ? 'Выберите файлы' : 'Перетащите файлы сюда';
     $('drop-text').textContent = m === 'tools'
-      ? ({ frames: 'Кадры возьмутся равномерно по всему ролику.', collage: 'Несколько фото склеятся в одну картинку.', favicon: 'Из картинки получится набор значков для сайта.' }[opts.xtool] || '')
+      ? ({ frames: 'Кадры возьмутся равномерно по всему ролику.', collage: 'Несколько фото склеятся в одну картинку.', ajoin: 'Несколько записей станут одной.', vjoin: 'Несколько роликов станут одним видео.', favicon: 'Из картинки получится набор значков для сайта.' }[opts.xtool] || '')
       : m === 'up'
       ? (COARSE ? 'Нажмите и выберите маленькое или нечёткое фото. Оно станет больше и чётче.' : 'или нажмите, чтобы выбрать. Маленькое или нечёткое фото станет больше и чётче.')
       : m === 'meta'
@@ -1745,6 +1852,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   }
   const PLAY = '<svg class="play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor"/></svg>';
 
+  const moveBtns = it => { const i = items.indexOf(it); return `<span class="pdf-move"><button class="icon-btn" type="button" data-up="${it.id}" aria-label="Выше" title="Выше"${i === 0 || busy ? ' disabled' : ''}>↑</button><button class="icon-btn" type="button" data-down="${it.id}" aria-label="Ниже" title="Ниже"${i === items.length - 1 || busy ? ' disabled' : ''}>↓</button></span>`; };
   function renderQueue() {
     const q = $('queue');
     const compress = opts.mode === 'compress', trimMode = opts.mode === 'trim', bgMode = opts.mode === 'bg', upMode = opts.mode === 'up', toolsMode = opts.mode === 'tools', pdfMode = opts.mode === 'pdf', metaMode = opts.mode === 'meta';
@@ -1769,8 +1877,8 @@ details.more-help[open] { display: grid; gap: 8px; }
         }
         else if (!it.kind) status = '<span class="status-err">Этот формат пока не поддерживается</span>';
         else if (trimMode && it.kind !== 'audio' && it.kind !== 'video') status = '<span class="status-warn">В этой вкладке только аудио и видео</span>';
-        else if (toolsMode && !toolOk(it)) status = `<span class="status-warn">${opts.xtool === 'frames' ? 'Здесь нужно видео' : 'Здесь нужны фото'}</span>`;
-        else if (toolsMode) right = `<div class="to">${it.kind === 'image' ? editBtn : trimBtn}<span class="squeeze">${{ frames: opts.frOut === 'sheet' ? 'лист кадров' : `${opts.frN} кадров`, collage: 'в склейку', favicon: 'набор значков' }[opts.xtool]}</span></div>`;
+        else if (toolsMode && !toolOk(it)) status = `<span class="status-warn">${{ frames: 'Здесь нужно видео', vjoin: 'Здесь нужны видео', ajoin: 'Здесь нужны аудио' }[opts.xtool] || 'Здесь нужны фото'}</span>`;
+        else if (toolsMode) right = `<div class="to">${it.kind === 'image' ? editBtn : /join/.test(opts.xtool) ? '' : trimBtn}${/join|collage/.test(opts.xtool) ? moveBtns(it) : ''}<span class="squeeze">${{ frames: opts.frOut === 'sheet' ? 'лист кадров' : `${opts.frN} кадров`, collage: 'в склейку', favicon: 'набор значков', ajoin: 'в склейку', vjoin: 'в склейку' }[opts.xtool]}</span></div>`;
         else if ((bgMode || upMode) && !bgOk(it)) status = '<span class="status-warn">В этой вкладке только фото</span>';
         else if (upMode) { const ext = upExt(it); right = `<div class="to">${editBtn}<span class="squeeze">в ${opts.upx} раза, в</span>${chip(ext, 'image')}</div>`; }
         else if (bgMode) {
@@ -1781,8 +1889,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         }
         else if (pdfMode && !pdfOk(it)) status = `<span class="status-warn">${it.kind === 'image' ? 'Картинки можно только объединять' : 'В этой вкладке только PDF и картинки'}</span>`;
         else if (pdfMode) {
-          const i = items.indexOf(it);
-          const move = opts.ptool === 'merge' ? `<span class="pdf-move"><button class="icon-btn" type="button" data-up="${it.id}" aria-label="Выше" title="Выше"${i === 0 || busy ? ' disabled' : ''}>↑</button><button class="icon-btn" type="button" data-down="${it.id}" aria-label="Ниже" title="Ниже"${i === items.length - 1 || busy ? ' disabled' : ''}>↓</button></span>` : '';
+          const move = opts.ptool === 'merge' ? moveBtns(it) : '';
           const pagesBtn = opts.ptool === 'pages' && it.kind === 'pdf' ? `<button class="btn small" type="button" data-porg="${it.id}"${busy ? ' disabled' : ''}>Страницы${it.porg ? ' ✓' : ''}</button>` : '';
           const place = opts.ptool === 'sign' && it.kind === 'pdf' ? `<button class="btn small" type="button" data-sign="${it.id}"${busy ? ' disabled' : ''}>Разместить${it.marks && it.marks.length ? ` (${it.marks.length})` : ''}</button>` : '';
           const outExt = opts.ptool === 'stamp' && it.kind === 'image' ? stampExt(it) : 'pdf';
@@ -1793,7 +1900,7 @@ details.more-help[open] { display: grid; gap: 8px; }
           if (plan.no) status = `<span class="status-warn">${esc(plan.no)}</span>`;
           else right = `<div class="to">${trimBtn}${editBtn}<span class="squeeze">сжать в</span>${chip(LABEL[plan.out], OUT_FAMILY[plan.out])}</div>`;
         } else {
-          const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link, it.frames);
+          const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link || isAv(it), it.frames);
           if (!list.includes(it.target)) it.target = defaultTarget(it.ext, it.kind);
           if (it.frames > 1 && it.target !== 'mp4' && it.status === 'ready') status = '<span class="status-warn">Возьмётся только первый кадр. Движение сохранится в MP4</span>';
           right = `<div class="to">${trimBtn}${editBtn}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
@@ -2160,7 +2267,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       for (let x = 0; x < w; x += 2) {
         const p = it.peaks[Math.min(N - 1, Math.floor(x / w * N))];
         const bh = Math.max(1.5, p * (h - 14));
-        const inside = x >= x0 && x <= x1;
+        const inside = (x >= x0 && x <= x1) !== (opts.mode === 'trim' && opts.tmode === 'cut');
         g.globalAlpha = inside ? 1 : 0.3;
         g.fillStyle = inside ? accent : muted;
         g.fillRect(x, (h - bh) / 2, 1.5, bh);
@@ -2234,7 +2341,9 @@ details.more-help[open] { display: grid; gap: 8px; }
     const it = items.find(i => i.id === player._id);
     const btn = it && document.querySelector(`[data-play="${it.id}"]`);
     if (!it || player.paused) { if (btn) btn.textContent = '▶ Прослушать'; if (it) drawWave(it); return; }
-    if (player.currentTime >= it.t1 - 0.03) player.pause();
+    const cut = opts.mode === 'trim' && opts.tmode === 'cut';
+    if (cut && player.currentTime >= it.t0 && player.currentTime < it.t1) player.currentTime = it.t1; // the joint is heard as it will be
+    if (player.currentTime >= (cut ? Math.min(it.dur, it.t1 + 3) : it.t1) - 0.03) player.pause();
     if (btn) btn.textContent = '■ Стоп';
     drawWave(it, player.currentTime);
     requestAnimationFrame(tickPlay);
@@ -2246,7 +2355,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       player._url = URL.createObjectURL(it.file); player._id = it.id; player.src = player._url;
     }
     // play() has to start inside the tap or iOS refuses; the jump to the start follows once the length is known
-    const seek = () => { player.currentTime = it.t0; };
+    const cut = opts.mode === 'trim' && opts.tmode === 'cut', seek = () => { player.currentTime = cut ? Math.max(0, it.t0 - 3) : it.t0; player.playbackRate = opts.mode === 'trim' ? opts.speed : 1; };
     if (player.readyState >= 1) seek(); else player.addEventListener('loadedmetadata', seek, { once: true });
     player.play().then(tickPlay).catch(() => toast('Браузер не смог воспроизвести этот файл.'));
   }
@@ -2940,8 +3049,11 @@ details.more-help[open] { display: grid; gap: 8px; }
       const vopt = audioOnly ? { discard: true } : (typeof video === 'function' ? await video(vt) : video || {});
       const aopt = (typeof audio === 'function' ? at && await audio(at) : audio) || {};
       if (!audioOnly) fpsHint = await frameRateOf(vt);
+      const fx = item.fx ? await planFx(item, input, vt, at, await timeOffset(input)) : null;
+      if (fx && fx.video && !audioOnly) { Object.assign(vopt, fx.video); fpsHint = Math.min(60, fpsHint * opts.speed); }
+      if (fx && fx.audio && !aopt.discard) Object.assign(aopt, fx.audio);
       const conv = await M.Conversion.init({
-        input, output, tracks: 'primary', showWarnings: false, ...trimOpt(item, await timeOffset(input)),
+        input, output, tracks: 'primary', showWarnings: false, ...(fx ? (fx.trim ? { trim: fx.trim } : {}) : trimOpt(item, await timeOffset(input))),
         video: vopt, audio: aopt,
       });
       const why = await explainDiscard(conv.discardedTracks, !audioOnly);
@@ -2955,6 +3067,226 @@ details.more-help[open] { display: grid; gap: 8px; }
       await lookForCut(input, item);
       return done;
     } finally { fpsHint = 0; if (input.dispose) try { input.dispose(); } catch {} }
+  }
+  // ---------- Sound and picture edits on the «Обрезать» tab ----------
+  const fxOn = it => opts.fadeIn > 0 || opts.fadeOut > 0 || opts.vol !== 100 || opts.norm || opts.speed !== 1 || (it.kind === 'video' && (opts.vrot || opts.vflip || opts.vcrop !== 'none'));
+  // Changes the speed of sound and keeps its pitch (WSOLA): short overlapping pieces are laid closer or wider,
+  // and each piece is shifted a little to where its wave fits the previous one, so there are no clicks or echo
+  class Stretch {
+    constructor(ch, sr, speed) {
+      this.ch = ch; this.speed = speed; this.hop = Math.round(sr * 0.022); this.seek = Math.round(sr * 0.011);
+      this.buf = new Float32Array(0); this.pos = 0; this.prev = -1; this.tail = null;
+      this.win = Float32Array.from({ length: this.hop }, (_, i) => 0.5 - 0.5 * Math.cos(Math.PI * (i + 0.5) / this.hop));
+    }
+    push(x, end) {
+      const { ch, hop, seek, win } = this;
+      const b = new Float32Array(this.buf.length + x.length); b.set(this.buf); b.set(x, this.buf.length); this.buf = b;
+      const have = b.length / ch, out = [];
+      while (Math.floor(this.pos) + seek + hop * 2 <= have) {
+        const base = Math.floor(this.pos); let at = base;
+        if (this.prev >= 0) { // the offset where the wave continues best
+          let best = -Infinity; const ref = this.prev + hop;
+          const fit = d => { let xy = 0, yy = 1e-9; for (let i = 0; i < hop; i += 3) { const r = b[(ref + i) * ch], v = b[(base + d + i) * ch]; xy += r * v; yy += v * v; } return xy / Math.sqrt(yy); };
+          const from = Math.max(-seek, -base);
+          for (let d = from; d <= seek; d += 6) { const v = fit(d); if (v > best) { best = v; at = base + d; } }
+          for (let d = at - base - 5; d <= at - base + 5; d++) { if (d < from || d > seek) continue; const v = fit(d); if (v > best) { best = v; at = base + d; } }
+        }
+        const o = new Float32Array(hop * ch), t = this.tail;
+        for (let i = 0; i < hop; i++) for (let c = 0; c < ch; c++) o[i * ch + c] = b[(at + i) * ch + c] * (t ? win[i] : 1) + (t ? t[i * ch + c] * (1 - win[i]) : 0);
+        this.tail = b.slice((at + hop) * ch, (at + hop * 2) * ch);
+        this.prev = at; out.push(o); this.pos += hop * this.speed;
+        const drop = Math.max(0, Math.min(this.prev, Math.floor(this.pos)) - seek);
+        if (drop > hop * 40) { this.buf = this.buf.slice(drop * ch); this.pos -= drop; this.prev -= drop; return [...out, ...this.push(new Float32Array(0), end)]; }
+      }
+      if (end && this.tail) { out.push(this.tail); this.tail = null; }
+      return out;
+    }
+  }
+  // How loud the piece sounds (LUFS by ITU-R BS.1770, what streaming services use) and its highest peak
+  async function loudness(at, from, to, skip) {
+    const M = await media(), sink = new M.AudioSampleSink(at);
+    let sr = 0, f = null, peak = 0, sum = 0, n = 0, len = 0; const blocks = [];
+    const biquad = (b0, b1, b2, a1, a2) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return x => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
+    const make = r => { // the ear's response: a lift of the highs and a cut of the lows
+      const K = Math.tan(Math.PI * 1681.974 / r), Vh = Math.pow(10, 3.99984 / 20), Vb = Math.pow(Vh, 0.4996668), Q = 0.7071752, a = 1 + K / Q + K * K;
+      const s1 = biquad((Vh + Vb * K / Q + K * K) / a, 2 * (K * K - Vh) / a, (Vh - Vb * K / Q + K * K) / a, 2 * (K * K - 1) / a, (1 - K / Q + K * K) / a);
+      const k = Math.tan(Math.PI * 38.13547 / r), q = 0.5003270, d = 1 + k / q + k * k;
+      const s2 = biquad(1, -2, 1, 2 * (k * k - 1) / d, (1 - k / q + k * k) / d);
+      return x => s2(s1(x));
+    };
+    for await (const s of sink.samples(from, to)) {
+      if (stopRequested) { s.close(); throw new Stopped(); }
+      if (skip && s.timestamp >= skip[0] && s.timestamp < skip[1]) { s.close(); continue; }
+      const ch = s.numberOfChannels, d = new Float32Array(s.numberOfFrames * ch); s.copyTo(d, { planeIndex: 0, format: 'f32' });
+      if (!f) { sr = s.sampleRate; f = Array.from({ length: ch }, () => make(sr)); len = Math.round(sr * 0.1); }
+      s.close();
+      for (let i = 0; i < d.length; i += ch) {
+        for (let c = 0; c < ch && c < f.length; c++) { const v = d[i + c]; if (v > peak) peak = v; else if (-v > peak) peak = -v; const y = f[c](v); sum += y * y; }
+        if (ch === 1) sum += 0; if (++n === len) { blocks.push(sum / len); sum = 0; n = 0; }
+      }
+    }
+    const L = p => -0.691 + 10 * Math.log10(p + 1e-12), four = []; for (let i = 0; i + 3 < blocks.length; i++) four.push((blocks[i] + blocks[i + 1] + blocks[i + 2] + blocks[i + 3]) / 4);
+    if (!four.length && blocks.length) four.push(blocks.reduce((a, b) => a + b) / blocks.length);
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length, loud = four.filter(p => L(p) > -70); if (!loud.length) return null;
+    const gate = L(avg(loud)) - 10, core = loud.filter(p => L(p) > gate);
+    return { lufs: L(avg(core.length ? core : loud)), peak };
+  }
+  const TARGET_LUFS = -14; // as YouTube and Spotify play it
+  // The settings of the tab, worked out for one file. A, B: the chosen part, seconds from the start
+  async function planFx(it, input, vt, at, off) {
+    const M = await media(), dur = await input.computeDuration() - off, tr = activeTrim(it);
+    const A = tr ? tr.start : 0, B = tr && tr.end != null ? tr.end : dur, cut = opts.tmode === 'cut' && tr, sp = opts.speed;
+    const len = (cut ? dur - (B - A) : B - A), out = { audio: null, video: null, trim: cut || !tr ? null : { start: A + off, end: B + off }, len: len / sp };
+    // times inside the hooks: Mediabunny counts them from the start of the kept part
+    let gain = opts.vol / 100;
+    if (opts.norm && at) { setNote(it, 'меряю громкость'); const l = await loudness(at, (cut ? 0 : A) + off, (cut ? dur : B) + off, cut ? [A + off, B + off] : null); if (l) gain *= Math.min(Math.pow(10, (TARGET_LUFS - l.lufs) / 20), 1.4 / Math.max(l.peak, 1e-4)); }
+    const sound = cut || opts.fadeIn || opts.fadeOut || Math.abs(gain - 1) > 0.005 || sp !== 1;
+    if (at && sound) {
+      let st = null, wrote = 0, ended = false;
+      const fi = Math.min(opts.fadeIn, len / 2), fo = Math.min(opts.fadeOut, len / 2), J = 0.006; // a few milliseconds at the joint, so there is no click
+      out.audio = { forceTranscode: true, process: s => {
+        const ch = s.numberOfChannels, sr = s.sampleRate, N = s.numberOfFrames, d = new Float32Array(N * ch); s.copyTo(d, { planeIndex: 0, format: 'f32' });
+        let m = 0, t = 0;
+        for (let i = 0; i < N; i++) {
+          let x = s.timestamp + i / sr, g = gain;
+          if (cut) { if (x >= A && x < B) continue; if (x >= A - J && x < A) g *= (A - x) / J; else if (x >= B && x < B + J) g *= (x - B) / J; if (x >= B) x -= B - A; }
+          t = x;
+          if (fi && x < fi) g *= Math.sin(Math.max(0, x) / fi * Math.PI / 2); if (fo && x > len - fo) g *= Math.sin(Math.max(0, len - x) / fo * Math.PI / 2);
+          for (let c = 0; c < ch; c++) { let v = d[i * ch + c] * g; if (gain > 1 && (v > 0.8 || v < -0.8)) { const a = Math.abs(v) - 0.8; v = Math.sign(v) * (0.8 + 0.15 * Math.tanh(a / 0.15)); } d[m * ch + c] = v; } // too loud: rounded off, not chopped
+          m++;
+        }
+        const last = !ended && s.timestamp + N / sr >= (cut ? dur : len) - 0.05;
+        if (!m && !last) return null;
+        const mk = (data, frame) => new M.AudioSample({ data, format: 'f32', numberOfChannels: ch, sampleRate: sr, timestamp: Math.max(0, frame / sr) });
+        if (sp === 1) return m ? mk(d.slice(0, m * ch), Math.round((t + 1 / sr) * sr) - m) : null;
+        if (!st) { st = new Stretch(ch, sr, sp); wrote = Math.round(Math.max(0, cut ? 0 : s.timestamp) / sp * sr); }
+        if (last) ended = true;
+        const outs = st.push(d.slice(0, m * ch), last); if (!outs.length) return null;
+        const all = new Float32Array(outs.reduce((n, o) => n + o.length, 0)); let o = 0; for (const x of outs) { all.set(x, o); o += x.length; }
+        const res = mk(all, wrote); wrote += all.length / ch; return res;
+      } };
+    }
+    if (vt && !AUDIO_ONLY.includes(it.target) && it.target !== 'gif') {
+      const v = {}, turned = opts.vrot % 180 !== 0, W = turned ? vt.displayHeight : vt.displayWidth, H = turned ? vt.displayWidth : vt.displayHeight;
+      if (opts.vrot || opts.vflip) v.allowTransformationMetadata = false; if (opts.vrot) v.rotate = opts.vrot; if (opts.vflip) v.flip = true;
+      let w = W, h = H;
+      if (opts.vcrop !== 'none') {
+        const [a, b] = opts.vcrop.split(':').map(Number); if (W / H > a / b) w = H * a / b; else h = W * b / a;
+        w = Math.round(w / 2) * 2; h = Math.round(h / 2) * 2; v.crop = { left: Math.round((W - w) / 2), top: Math.round((H - h) / 2), width: w, height: h };
+      }
+      if (cut || sp !== 1) {
+        const fps = await frameRateOf(vt), gapMin = 1 / Math.max(30, Math.min(60, fps)) * 0.92; let lastT = -1;
+        v.process = s => {
+          let x = s.timestamp; if (cut) { if (x >= A && x < B) return null; if (x >= B) x -= B - A; }
+          x = Math.max(0, x / sp); if (lastT >= 0 && x - lastT < gapMin && sp > 1) return null; // twice the speed would mean twice the frames
+          lastT = x; s.setTimestamp(x); s.setDuration(s.duration / sp); return s;
+        };
+      }
+      if (Object.keys(v).length) {
+        const st = await vt.computePacketStats().catch(() => null), fps = await frameRateOf(vt), src = await vt.getCodec();
+        const rate = (st && st.averageBitrate || 0) * (w * h) / (W * H) * ({ hevc: 2.2, av1: 2.6, vp9: 1.9 }[src] || 1.6) * Math.min(1.6, Math.max(0.7, sp));
+        const most = 0.16 * w * h * 30 * Math.pow(Math.min(60, fps * Math.max(1, sp)) / 30, 0.7);
+        out.video = { ...v, bitrate: Math.round(Math.min(most, Math.max(0.03 * w * h * 30, rate || most))), forceTranscode: true };
+      }
+    }
+    return out;
+  }
+  // ---------- Joining: several recordings one after another ----------
+  const wavCopy = async (it, sr) => new File([await mediaJob({ ...it, t0: null, t1: null }, 'wav', null, { sampleRate: sr, numberOfChannels: 2, codec: 'pcm-s16', forceTranscode: true })], 'a.wav');
+  const put = async (src, sample) => { try { await src.add(sample); } finally { sample.close(); } };
+  async function joinAudio(list) {
+    const M = await media(), ext = opts.jfmt, SR = 44100, X = Math.round(opts.jfade * SR) * 2;
+    if (ext === 'mp3') await ensureMp3(); else if (ext === 'm4a' && !(await ensureAac())) throw new Error('Этот браузер не умеет сохранять M4A. Выберите MP3.');
+    const sinkTo = pagedTarget(M), output = new M.Output({ format: outFormat(M, ext), target: sinkTo.target });
+    const src = new M.AudioSampleSource({ codec: { mp3: 'mp3', m4a: 'aac', wav: 'pcm-s16' }[ext], ...(ext === 'wav' ? {} : { bitrate: 192000 }) });
+    output.addAudioTrack(src); await output.start();
+    let frame = 0, hold = new Float32Array(0); const len = [];
+    const write = async d => { if (!d.length) return; await put(src, new M.AudioSample({ data: d, format: 'f32', numberOfChannels: 2, sampleRate: SR, timestamp: frame / SR })); frame += d.length / 2; };
+    const cat = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    try {
+      for (const [k, it] of list.entries()) {
+        if (stopRequested) throw new Stopped();
+        setNote(it, 'читаю');
+        const wav = await wavCopy(it, SR), inp = new M.Input({ source: new M.BlobSource(wav), formats: M.ALL_FORMATS });
+        try {
+          const at = await inp.getPrimaryAudioTrack(), total = Math.round(await inp.computeDuration() * SR) * 2;
+          let fade = k ? Math.min(X, hold.length, total >> 2 << 1) : 0, done = 0, tail = new Float32Array(0);
+          if (fade < hold.length) { await write(hold.slice(0, hold.length - fade)); hold = hold.slice(hold.length - fade); } // a short file: a shorter blend
+          for await (const s of new M.AudioSampleSink(at).samples()) {
+            if (stopRequested) { s.close(); throw new Stopped(); }
+            const d = new Float32Array(s.numberOfFrames * 2); s.copyTo(d, { planeIndex: 0, format: 'f32' }); s.close();
+            for (let i = 0; i < d.length && done + i < fade; i++) { const p = Math.floor((done + i) / 2) / (fade / 2); d[i] = d[i] * Math.sin(p * Math.PI / 2) + hold[done + i] * Math.cos(p * Math.PI / 2); }
+            done += d.length;
+            const all = cat(tail, d); if (all.length > X) { await write(all.slice(0, all.length - X)); tail = all.slice(all.length - X); } else tail = all;
+          }
+          hold = tail; len.push(done);
+        } finally { inp.dispose && inp.dispose(); }
+        setNote(it, 'в склейке');
+      }
+      await write(hold); await output.finalize();
+    } catch (e) { await output.cancel().catch(() => {}); throw e; }
+    return { name: `${WORD('склейка')}-${list.length}.${ext}`, blob: sinkTo.blob(output.format.mimeType) };
+  }
+  async function joinVideo(list) {
+    needVideoApi();
+    const M = await media(), SR = 48000, info = [];
+    const open = it => new M.Input({ source: new M.BlobSource(it.file), formats: M.ALL_FORMATS });
+    for (const it of list) {
+      const inp = open(it);
+      try {
+        const vt = await inp.getPrimaryVideoTrack(), at = await inp.getPrimaryAudioTrack().catch(() => null);
+        if (!vt) throw new Error(`В файле ${it.file.name} нет видео.`);
+        if (!(await vt.canDecode())) throw new Error(`${it.file.name}: ${(await vt.getCodec()) === 'hevc' ? 'видео в HEVC (так снимает iPhone), этот браузер его не открывает. Попробуйте Edge или Safari.' : 'браузер не умеет читать это видео.'}`);
+        const st = await vt.computePacketStats().catch(() => null);
+        info.push({ W: vt.displayWidth, H: vt.displayHeight, fps: await frameRateOf(vt), rate: (st && st.averageBitrate || 0) * ((await vt.getCodec()) === 'avc' ? 1.5 : 2), sound: !!at });
+      } finally { inp.dispose && inp.dispose(); }
+    }
+    // The size of the first video, unless another is bigger the same way up: small clips are fitted in with bars
+    const up = info[0].H > info[0].W, same = info.filter(i => (i.H > i.W) === up), top = same.reduce((a, b) => (b.W * b.H > a.W * a.H ? b : a)), k = Math.min(1, 1920 / Math.max(top.W, top.H));
+    const W = Math.round(top.W * k / 2) * 2, H = Math.round(top.H * k / 2) * 2, fps = Math.min(60, Math.max(...info.map(i => i.fps))), sound = info.some(i => i.sound);
+    const codec = await videoCodecFor('mp4'), bitrate = Math.round(Math.min(0.16 * W * H * 30 * Math.pow(fps / 30, 0.7), Math.max(0.07 * W * H * 30, ...info.map(i => i.rate * W * H / (i.W * i.H)))));
+    const sinkTo = pagedTarget(M), output = new M.Output({ format: outFormat(M, 'mp4', list.reduce((n, i) => n + i.file.size, 0) > 6e8), target: sinkTo.target });
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { alpha: false }); g.imageSmoothingQuality = 'high';
+    const video = new M.VideoSampleSource({ codec, bitrate, keyFrameInterval: 4 }), aac = sound && await ensureAac(), audio = sound ? new M.AudioSampleSource({ codec: aac ? 'aac' : 'opus', bitrate: 160000 }) : null;
+    output.addVideoTrack(video); if (audio) output.addAudioTrack(audio);
+    fpsHint = fps; await output.start();
+    let start = 0, frame = 0;
+    const quiet = async upto => { while (audio && frame < upto) { const n = Math.min(SR, upto - frame); await put(audio, new M.AudioSample({ data: new Float32Array(n * 2), format: 'f32', numberOfChannels: 2, sampleRate: SR, timestamp: frame / SR })); frame += n; } };
+    try {
+      for (const [n, it] of list.entries()) {
+        if (stopRequested) throw new Stopped();
+        const inp = open(it);
+        try {
+          const vt = await inp.getPrimaryVideoTrack(), off = await timeOffset(inp), t0 = Math.max(off, await vt.getFirstTimestamp()), dur = await inp.computeDuration() - t0; let end = 0;
+          const pictures = async () => {
+            for await (const s of new M.VideoSampleSink(vt).samples()) {
+              if (stopRequested) { s.close(); throw new Stopped(); }
+              const t = Math.max(0, s.timestamp - t0), d = s.duration || 1 / fps, z = Math.min(W / s.displayWidth, H / s.displayHeight), w = s.displayWidth * z, h = s.displayHeight * z;
+              g.fillStyle = '#000'; g.fillRect(0, 0, W, H); s.draw(g, (W - w) / 2, (H - h) / 2, w, h); s.close();
+              const f = new M.VideoSample(cv, { timestamp: start + t, duration: d }); await video.add(f); f.close(); end = Math.max(end, t + d);
+              setNote(it, `${Math.min(99, Math.round(t / dur * 100))}%`);
+            }
+          };
+          const music = async () => {
+            if (!info[n].sound || !audio) return;
+            const wav = await wavCopy(it, SR), ai = new M.Input({ source: new M.BlobSource(wav), formats: M.ALL_FORMATS });
+            try {
+              const at = await ai.getPrimaryAudioTrack(), base = Math.round(start * SR); await quiet(base);
+              for await (const s of new M.AudioSampleSink(at).samples()) {
+                if (stopRequested) { s.close(); throw new Stopped(); }
+                const d = new Float32Array(s.numberOfFrames * 2); s.copyTo(d, { planeIndex: 0, format: 'f32' }); s.close();
+                await put(audio, new M.AudioSample({ data: d, format: 'f32', numberOfChannels: 2, sampleRate: SR, timestamp: frame / SR })); frame += d.length / 2;
+              }
+            } finally { ai.dispose && ai.dispose(); }
+          };
+          await music(); await pictures();
+          start = Math.max(start + end, frame / SR); await quiet(Math.round(start * SR));
+        } finally { inp.dispose && inp.dispose(); }
+        setNote(it, 'в склейке');
+      }
+      await output.finalize();
+    } catch (e) { await output.cancel().catch(() => {}); throw e; } finally { fpsHint = 0; }
+    return { name: `${WORD('склейка')}-${list.length}.mp4`, blob: sinkTo.blob('video/mp4') };
   }
   // A file that wasn't fully downloaded converts "fine", only its end is missing: better to say so
   async function lookForCut(input, item) {
@@ -2989,7 +3321,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     const base = baseOf(item.file.name);
     if (target === 'gif') return [{ name: `${base}.gif`, blob: await videoToGif(item) }];
     const { v, a } = await compatCodecs(target);
-    const blob = await mediaJob(item, target, AUDIO_ONLY.includes(target) ? null : vt => keepLook(item, target, vt, v), a);
+    const blob = await mediaJob(item, target, AUDIO_ONLY.includes(target) ? null : vt => keepLook(item, target, vt, v), AUDIO_ONLY.includes(target) ? soundFor(target, a) : opts.mode === 'convert' && opts.cvmute ? { discard: true } : a);
     return [{ name: `${base}.${target}`, blob }];
   }
   // Conversion copies the picture untouched when it can. When it has to re-encode, the bitrate follows the source:
@@ -2997,13 +3329,16 @@ details.more-help[open] { display: grid; gap: 8px; }
   async function keepLook(item, target, vt, v) {
     const codec = await vt.getCodec(), fits = { webm: ['vp9', 'vp8', 'av1'], mkv: ['avc', 'hevc', 'vp9', 'vp8', 'av1'] }[target] || [v.codec || codec];
     const tr = activeTrim(item), turned = target === 'mkv' || target === 'webm' ? await vt.getRotation() : 0;
-    if (fits.includes(codec) && !(tr && tr.start) && !turned) return v;
-    const st = await vt.computePacketStats().catch(() => null), fps = await frameRateOf(vt), px = vt.displayWidth * vt.displayHeight;
+    const fps0 = await frameRateOf(vt), lim = {}, small = Math.min(vt.displayWidth, vt.displayHeight);
+    if (opts.mode === 'convert' && opts.cvh && small > opts.cvh) { const k = opts.cvh / small; Object.assign(lim, { width: Math.round(vt.displayWidth * k / 2) * 2, height: Math.round(vt.displayHeight * k / 2) * 2, fit: 'fill' }); }
+    if (opts.mode === 'convert' && opts.cvfps && fps0 > opts.cvfps * 1.02) lim.frameRate = opts.cvfps;
+    if (fits.includes(codec) && !(tr && tr.start) && !turned && !lim.width && !lim.frameRate) return v;
+    const st = await vt.computePacketStats().catch(() => null), fps = lim.frameRate || fps0, px = lim.width ? lim.width * lim.height : vt.displayWidth * vt.displayHeight;
     const to = v.codec || (target === 'webm' ? 'vp9' : codec), rank = { hevc: 0.6, av1: 0.5, vp9: 0.65 };
     const need = (rank[to] || 1) / (rank[codec] || 1) * 1.6;
     const most = 0.16 * px * 30 * Math.pow(fps / 30, 0.7) * (rank[to] || 1), least = 0.03 * px * 30 * (rank[to] || 1);
-    const bitrate = Math.round(Math.min(most, Math.max(least, st && st.averageBitrate ? st.averageBitrate * need : most)));
-    return { ...v, bitrate };
+    const bitrate = Math.round(Math.min(most, Math.max(least, st && st.averageBitrate ? st.averageBitrate * need * Math.pow(px / (vt.displayWidth * vt.displayHeight), 0.75) : most)));
+    return { ...v, ...lim, bitrate };
   }
   // Picks the nearest palette colour for each pixel. A fixed fine pattern mixes neighbouring colours, so skies and shadows
   // don't break into stripes; unlike error diffusion it doesn't swarm from frame to frame and packs well
@@ -3209,8 +3544,20 @@ details.more-help[open] { display: grid; gap: 8px; }
       ? { name: `${base}.srt`, blob: textBlob(srtFrom(chunks), 'application/x-subrip') }
       : { name: `${base}.txt`, blob: textBlob(txtFrom(chunks), 'text/plain') }];
   }
+  // The sound's bitrate: chosen by hand, or enough for what the source holds (a 128k recording gains nothing from 320k)
+  const soundFor = (target, base) => async at => {
+    const o = { ...base }, conv = opts.mode === 'convert';
+    if (conv && opts.mono && await at.getNumberOfChannels() > 1) o.numberOfChannels = 1;
+    if (target === 'wav') return o;
+    if (conv && opts.abr) return { ...o, bitrate: opts.abr * 1000, forceTranscode: true };
+    const codec = await at.getCodec(), own = { mp3: ['mp3'], m4a: ['aac'], ogg: ['opus', 'vorbis'] }[target] || [];
+    if (own.includes(codec) || !codec || /^pcm|flac|alac/.test(codec)) return o;
+    const st = await at.computePacketStats().catch(() => null), k = st && st.averageBitrate / 1000; if (!k) return o;
+    o.bitrate = ([128, 160, 192, 256].find(b => b >= k * ({ opus: 1.5, aac: 1.25 }[codec] || 1.1)) || 320) * (o.numberOfChannels === 1 ? 500 : 1000);
+    return o;
+  };
   async function audioConvert(item, target) {
-    const blob = await mediaJob(item, target, null, (await compatCodecs(target)).a);
+    const blob = await mediaJob(item, target, null, soundFor(target, (await compatCodecs(target)).a));
     return [{ name: `${baseOf(item.file.name)}.${target}`, blob }];
   }
 
@@ -5167,14 +5514,16 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     }
   }
   // ---------- More tools: frames from a video, photos glued into one, a website icon set ----------
-  const toolOk = it => opts.xtool === 'frames' ? it.kind === 'video' : (it.kind === 'image' && it.ext !== 'svg') || (opts.xtool === 'favicon' && it.ext === 'svg');
+  const toolOk = it => opts.xtool === 'frames' || opts.xtool === 'vjoin' ? it.kind === 'video' : opts.xtool === 'ajoin' ? it.kind === 'audio' || it.kind === 'video' : (it.kind === 'image' && it.ext !== 'svg') || (opts.xtool === 'favicon' && it.ext === 'svg');
   const XTOOL_HINT = {
     frames: 'Из видео получится лист с кадрами или сами кадры в полном размере. Видео никуда не загружается.',
     collage: 'Несколько фото станут одной картинкой: лентой, рядом или сеткой.',
+    ajoin: 'Несколько записей станут одной: друг за другом или с плавным переходом.',
+    vjoin: 'Несколько роликов станут одним видео.',
     favicon: 'Из одной картинки получится набор значков для сайта и код для вставки.',
   };
   function xtoolUi() {
-    ['frames', 'collage', 'favicon'].forEach(k => { $('x-' + k).hidden = opts.xtool !== k; });
+    ['frames', 'collage', 'favicon', 'ajoin', 'vjoin'].forEach(k => { $('x-' + k).hidden = opts.xtool !== k; });
     $('xtool-hint').textContent = XTOOL_HINT[opts.xtool];
     $('cl-bg').value = opts.clBg; $('fv-bg').value = opts.fvBg;
     if (opts.mode === 'tools') setMode('tools');
@@ -5321,6 +5670,13 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     return { name: `${baseOf(item.file.name)}${WORD('-значки')}.zip`, blob: await zipOf(list) };
   }
   async function runTools(todo) {
+    if (opts.xtool === 'ajoin' || opts.xtool === 'vjoin') {
+      if (todo.length < 2) { toast('Для склейки нужно хотя бы два файла.'); return; }
+      todo.forEach(it => { it.status = 'working'; it.note = 'в очереди'; }); renderQueue();
+      try { addResult(await raceStop(opts.xtool === 'ajoin' ? joinAudio(todo) : joinVideo(todo))); todo.forEach(it => { it.status = 'done'; it.note = 'в склейке'; }); }
+      catch (e) { console.error(e); todo.forEach(it => { it.status = 'error'; it.note = friendly(e); }); }
+      renderQueue(); return;
+    }
     if (opts.xtool === 'collage') {
       if (todo.length < 2) { toast('Для склейки нужно хотя бы два фото.'); return; }
       todo.forEach(it => { it.status = 'working'; it.note = 'склеиваю'; }); renderQueue();
@@ -7046,6 +7402,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const light = it => (it.kind === 'image' && !['pdf', 'txt', 'docx'].includes(it.target)) || (['sheet', 'json', 'md', 'html', 'txt', 'docx'].includes(it.kind) && it.target !== 'pdf');
     await runAll(todo.filter(it => !(merged && toPdf.includes(it))), light, async it => {
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; return; }
+      if (isAv(it) && !it.link && it.target === normExt(it.ext) && !activeTrim(it) && !(it.kind === 'video' ? opts.cvh || opts.cvfps || opts.cvmute : opts.abr || opts.mono)) {
+        it.status = 'skip'; it.note = `Файл уже в ${LABEL[it.target]}. Выберите другой формат или поменяйте настройки ниже.`; renderQueue(); return;
+      }
       it.status = 'working'; it.note = ''; renderQueue();
       await tick();
       try {
@@ -7077,15 +7436,19 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; continue; }
       const t = activeTrim(it);
       if (!t && it.waveState === 'none' && !it.dur) { it.status = 'error'; it.note = 'Не удалось прочитать файл: он повреждён или браузер не знает этот формат.'; continue; }
-      if (!t) { it.status = 'skip'; it.note = 'Сначала выберите участок: потяните края на волне или впишите время.'; continue; }
+      const fx = fxOn(it);
+      if (opts.tmode === 'cut' && !t) { it.status = 'skip'; it.note = 'Выделите на волне кусок, который нужно вырезать.'; continue; }
+      if (fx && it.target === 'gif') { it.status = 'skip'; it.note = 'У GIF нет звука и правок: выберите формат видео.'; continue; }
+      if (!t && !fx) { it.status = 'skip'; it.note = 'Сначала выберите участок: потяните края на волне или впишите время.'; continue; }
       it.status = 'working'; it.note = ''; renderQueue();
       await tick();
       try {
+        it.fx = fx || opts.tmode === 'cut';
         const raw = await raceStop(convertOne(it));
-        raw.forEach(o => addResult({ name: o.name.replace(/(\.[^.]+)$/, ` ${WORD('(обрезка)')}$1`), blob: o.blob }, undefined, true));
+        raw.forEach(o => addResult({ name: o.name.replace(/(\.[^.]+)$/, `${WORD(t ? '-обрезка' : '-правка')}$1`), blob: o.blob }, undefined, true));
         renderResults();
-        it.status = 'done'; it.note = `Осталось ${fmtT((t.end == null ? it.dur : t.end) - t.start)}`; withCut(it);
-      } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
+        it.status = 'done'; { const all = it.dur || 0, sel = t ? (t.end == null ? all : t.end) - t.start : all; it.note = `Длина ${fmtT((opts.tmode === 'cut' && t ? all - sel : sel) / opts.speed)}`; } withCut(it);
+      } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); } finally { it.fx = false; }
       renderQueue();
     }
   }
