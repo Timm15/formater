@@ -915,6 +915,16 @@ details.more-help[open] { display: grid; gap: 8px; }
             <span class="hint" id="bgimg-name">Картинка не выбрана</span>
           </div>
           <p class="hint" id="bgnew-hint"></p>
+          <div class="field">
+            <span id="bgcrop-label">Кадр</span>
+            <div class="seg words" role="group" aria-labelledby="bgcrop-label" id="bgcrop">
+              <button type="button" data-v="none" aria-pressed="true">Как на фото</button>
+              <button type="button" data-v="fit" aria-pressed="false">По предмету</button>
+              <button type="button" data-v="square" aria-pressed="false">Квадрат</button>
+            </div>
+            <p class="hint">«Квадрат» ставит предмет по центру с ровными полями: так просят маркетплейсы.</p>
+          </div>
+          <label class="check"><input type="checkbox" id="bgshadow"> Мягкая тень под предметом</label>
         </div>
         <div class="set" id="bg-ai-set">
           <h3>Нейросеть</h3>
@@ -927,7 +937,7 @@ details.more-help[open] { display: grid; gap: 8px; }
             </div>
           </div>
           <p class="hint" id="bgq-hint"></p>
-          <p class="hint">Большие фото уменьшаются до 2048 px. Результат всегда PNG с прозрачным фоном.</p>
+          <p class="hint">Фото до 4096 px по длинной стороне остаётся в полном размере (на телефоне до 3072 px).</p>
           <details class="more-help">
             <summary>Не работает?</summary>
             <p class="hint">Нажмите «Проверить нейросеть» и пришлите скопированный отчёт.</p>
@@ -1380,17 +1390,29 @@ details.more-help[open] { display: grid; gap: 8px; }
   let pixelNote = false;
 
   // ---------- Settings ----------
-  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
+  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', bgcrop: 'none', bgshadow: false, bgv: 0, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('formater-opts') || 'null'); } catch { return null; } },
     set(v) { try { localStorage.setItem('formater-opts', JSON.stringify(v)); } catch {} },
   };
-  const DEFAULTS = { ...opts };
+  if (!COARSE) opts.bgq = 'max';
+  const DEFAULTS = { ...opts, bgv: 2 };
   Object.assign(opts, store.get() || {});
   opts.pdfPages = '';
+  if (!opts.bgv) { opts.bgv = 2; if (!COARSE && opts.bgq === 'hq') opts.bgq = 'max'; } // the best model became the usual one on computers
   // «Без нейросети» used to be one of the models; it is now the colour method with the colour taken from the edges
   if (opts.bgq === 'none') Object.assign(opts, { bgq: 'hq', bgm: 'color', bgcm: 'auto' });
   const syncers = []; // put every control back in line with opts after a reset
+  function bindCheck(id, key, after) {
+    const el = $(id), sync = () => { el.checked = !!opts[key]; };
+    syncers.push(sync); sync();
+    el.addEventListener('change', () => { opts[key] = el.checked; store.set(opts); after && after(); });
+  }
+  function bindText(id, key, after) {
+    const el = $(id), sync = () => { el.value = opts[key] ?? ''; };
+    syncers.push(sync); sync();
+    el.addEventListener('input', () => { opts[key] = el.value; store.set(opts); after && after(); });
+  }
   function bindSeg(id, key, cast, after) {
     const el = $(id);
     const sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(cast(b.dataset.v) === opts[key])));
@@ -1520,6 +1542,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     $('bgnew-hint').textContent = BGNEW_HINT[opts.bgnew] || '';
   }
   bindSeg('bgnew', 'bgnew', String, () => { bgnewUi(); bgRedo(); });
+  bindSeg('bgcrop', 'bgcrop', String, () => bgRedo());
+  bindCheck('bgshadow', 'bgshadow', () => bgRedo());
   $('bgfill').addEventListener('input', e => { opts.bgfill = e.target.value; store.set(opts); });
   $('bgblur').addEventListener('input', e => { opts.bgblur = +e.target.value; $('bgblur-out').textContent = e.target.value; store.set(opts); });
   $('bgimg').addEventListener('change', async e => {
@@ -4553,20 +4577,19 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     return out;
   }
   // Guided filter: pulls the soft mask's edge onto the real edges of the photo (hair, fur, thin parts)
-  function guidedMask(I, p, W, H, r, eps) {
+  // The guided filter: a soft mask is re-drawn as a local linear function of the photo, so its edge follows the photo's edge.
+  // Returns that function (two maps); they are smooth, so they can be worked out on a small copy and used at full size
+  function guidedMaps(I, p, W, H, r, eps) {
     const N = W * H, Ip = new Float32Array(N), II = new Float32Array(N);
     for (let i = 0; i < N; i++) { Ip[i] = I[i] * p[i]; II[i] = I[i] * I[i]; }
     const mI = boxMean(I, W, H, r), mp = boxMean(p, W, H, r), mIp = boxMean(Ip, W, H, r), mII = boxMean(II, W, H, r);
-    const a = new Float32Array(N), b = new Float32Array(N);
-    for (let i = 0; i < N; i++) { a[i] = (mIp[i] - mI[i] * mp[i]) / (mII[i] - mI[i] * mI[i] + eps); b[i] = mp[i] - a[i] * mI[i]; }
-    const ma = boxMean(a, W, H, r), mb = boxMean(b, W, H, r), q = new Float32Array(N);
-    for (let i = 0; i < N; i++) q[i] = Math.min(1, Math.max(0, ma[i] * I[i] + mb[i]));
-    return q;
+    const a = Ip, b = II;
+    for (let i = 0; i < N; i++) { const k = (mIp[i] - mI[i] * mp[i]) / (mII[i] - mI[i] * mI[i] + eps); a[i] = k; b[i] = mp[i] - k * mI[i]; }
+    return [boxMean(a, W, H, r), boxMean(b, W, H, r)];
   }
-  // Soft mask (0..1 per pixel) from the neural network: the better model first, the light one if it can't start
-  async function neuralMask(c, key, onProgress) {
-    const W = c.width, H = c.height, { S, mean, std } = BG_CFG[key];
-    // The network sees a 320x320 copy, normalised the way U2-Net was trained
+  // One look of the network at a picture → its mask as a small grey canvas
+  async function neuralLook(c, key, onProgress) {
+    const { S, mean, std } = BG_CFG[key];
     const sc = document.createElement('canvas'); sc.width = sc.height = S;
     const sg = sc.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, S, S);
     const px = sg.getImageData(0, 0, S, S).data;
@@ -4583,28 +4606,81 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < N; i++) { if (m[i] < lo) lo = m[i]; if (m[i] > hi) hi = m[i]; }
     const mc = document.createElement('canvas'); mc.width = mc.height = S;
-    const mg = mc.getContext('2d'), md = mg.createImageData(S, S);
+    const mg = mc.getContext('2d', { willReadFrequently: true }), md = mg.createImageData(S, S);
     for (let i = 0; i < N; i++) { const v = Math.round((m[i] - lo) / (hi - lo || 1) * 255); md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = v; md.data[i * 4 + 3] = 255; }
     mg.putImageData(md, 0, 0);
-    // Stretch the mask to the photo's size, then snap its edge to the photo with the guided filter
+    return mc;
+  }
+  function stretched(mc, W, H) {
     const big = document.createElement('canvas'); big.width = W; big.height = H;
-    const bg = big.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(mc, 0, 0, W, H);
-    const mask = bg.getImageData(0, 0, W, H).data, img = c.getContext('2d').getImageData(0, 0, W, H).data;
-    const P = W * H, guide = new Float32Array(P), soft = new Float32Array(P);
-    for (let i = 0; i < P; i++) {
-      guide[i] = (0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2]) / 255;
-      soft[i] = mask[i * 4] / 255;
+    const g = big.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(mc, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, out = new Float32Array(W * H);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4] / 255;
+    return out;
+  }
+  // full: the photo at the size of the result. The mask is found on a copy of up to 2048 px and carried over to the full size
+  async function neuralMask(full, key, onProgress) {
+    const FW = full.width, FH = full.height, k = Math.min(1, 2048 / Math.max(FW, FH));
+    let c = full;
+    if (k < 1) { c = document.createElement('canvas'); c.width = Math.round(FW * k); c.height = Math.round(FH * k); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, c.width, c.height); }
+    const W = c.width, H = c.height, P = W * H;
+    let soft = stretched(await neuralLook(c, key, onProgress), W, H);
+    // A second, closer look: the network sees only a small copy of the photo, so a subject that takes a part of the frame
+    // gets few pixels. The part with the subject is cut out and looked at again: fingers, straps and hair come out finer
+    if (key !== 'fast') {
+      let x0 = W, y0 = H, x1 = -1, y1 = -1, sum = 0;
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (soft[i] > 0.4) { sum++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const mx = Math.round((x1 - x0) * 0.1 + 8), my = Math.round((y1 - y0) * 0.1 + 8);
+      x0 = Math.max(0, x0 - mx); y0 = Math.max(0, y0 - my); x1 = Math.min(W, x1 + mx); y1 = Math.min(H, y1 + my);
+      const w = x1 - x0, h = y1 - y0;
+      if (sum > P * 0.003 && w > 32 && h > 32 && w * h < P * 0.7) {
+        const part = document.createElement('canvas'); part.width = w; part.height = h; part.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
+        if (stopRequested) throw new Stopped();
+        const near = stretched(await neuralLook(part, key, onProgress), w, h);
+        let both = 0, any = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = soft[(y + y0) * W + x + x0] > 0.5, b = near[y * w + x] > 0.5; if (a && b) both++; if (a || b) any++; }
+        // It counts only if both looks agree on what the subject is
+        if (any && both / any > 0.72) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          // the edge of the piece fades into the first look
+          const e = Math.min(1, Math.min(x0 ? x : 1e9, y0 ? y : 1e9, x1 < W ? w - 1 - x : 1e9, y1 < H ? h - 1 - y : 1e9) / 12), i = (y + y0) * W + x + x0;
+          soft[i] = soft[i] * (1 - e) + near[y * w + x] * e;
+        }
+      }
     }
+    // Dark or shiny parts inside the subject confuse the network and come out half see-through. Where there is no sure background
+    // anywhere near, it is the inside of the subject and it is solid. Real gaps (between an arm and the body) are sure background and stay
+    const away = new Float32Array(P); for (let i = 0; i < P; i++) away[i] = soft[i] < 0.1 ? 1 : 0;
+    const near = boxMean(away, W, H, Math.max(3, Math.round(Math.max(W, H) / 60)));
+    // …and only among parts it is sure of: a wide vague area (fur melting into the background) stays soft instead of breaking into blots
+    const firm = boxMean(soft, W, H, Math.max(6, Math.round(Math.max(W, H) / 25)));
+    for (let i = 0; i < P; i++) if (soft[i] > 0.2 && near[i] < 0.02) soft[i] = Math.max(soft[i], (1 - near[i] * 25) * Math.min(1, Math.max(0, (firm[i] - 0.5) / 0.15)));
+    const img = c.getContext('2d').getImageData(0, 0, W, H).data, guide = new Float32Array(P);
+    for (let i = 0; i < P; i++) guide[i] = (0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2]) / 255;
     await tick();
-    const fine = guidedMask(guide, soft, W, H, Math.max(4, Math.round(Math.max(W, H) / 160)), 1e-2);
+    const [A, B] = guidedMaps(guide, soft, W, H, Math.max(4, Math.round(Math.max(W, H) / 160)), 1e-2);
     // Only the uncertain edge zone is snapped to the photo: where the network is sure, its answer stays.
     // Snapping everything used to erase thin parts it had found (masts, straps, legs) and punch holes in objects
-    for (let i = 0; i < P; i++) {
-      const s = soft[i], band = Math.min(1, Math.max(0, 1 - Math.abs(s - 0.5) * 2.5));
-      const t = Math.min(1, Math.max(0, (s * (1 - band) + fine[i] * band - 0.1) / 0.8));
-      fine[i] = t * t * (3 - 2 * t);
+    const pick = (s, fine) => {
+      const band = Math.min(1, Math.max(0, 1 - Math.abs(s - 0.5) * 2.5));
+      const t = Math.min(1, Math.max(0, (s * (1 - band) + Math.min(1, Math.max(0, fine)) * band - 0.1) / 0.8));
+      return t * t * (3 - 2 * t);
+    };
+    const out = new Float32Array(FW * FH);
+    if (k === 1) { for (let i = 0; i < P; i++) out[i] = pick(soft[i], A[i] * guide[i] + B[i]); return out; }
+    const d = full.getContext('2d').getImageData(0, 0, FW, FH).data;
+    for (let y = 0, i = 0; y < FH; y++) {
+      const fy = Math.min(H - 1.001, Math.max(0, (y + 0.5) * H / FH - 0.5)), yy = fy | 0, ty = fy - yy;
+      for (let x = 0; x < FW; x++, i++) {
+        const fx = Math.min(W - 1.001, Math.max(0, (x + 0.5) * W / FW - 0.5)), xx = fx | 0, tx = fx - xx, q = yy * W + xx;
+        const a = (1 - tx) * (1 - ty), b = tx * (1 - ty), e = (1 - tx) * ty, f = tx * ty;
+        const sv = soft[q] * a + soft[q + 1] * b + soft[q + W] * e + soft[q + W + 1] * f;
+        if (sv < 0.02) continue; if (sv > 0.985) { out[i] = 1; continue; }
+        const l = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+        out[i] = pick(sv, (A[q] * a + A[q + 1] * b + A[q + W] * e + A[q + W + 1] * f) * l + B[q] * a + B[q + 1] * b + B[q + W] * e + B[q + W + 1] * f);
+      }
+      if (y % 800 === 799) await tick();
     }
-    return fine;
+    return out;
   }
   // No neural network: flood-fill from the edges over pixels that look like the background (works for plain and smooth backgrounds)
   function simpleMask(c) {
@@ -4792,7 +4868,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         colorCut(c, bgColorOf(item), opts.bgtol, opts.bgarea, opts.bgsoft);
         return { W: c.width, H: c.height, orig, cut: c.getContext('2d').getImageData(0, 0, c.width, c.height).data, simple: false };
       }
-      const c = drawImage(d, false, 2048);
+      const c = drawImage(d, false, COARSE ? 3072 : 4096);
       const W = c.width, H = c.height;
       let alpha, simple = false;
       const keys = ({ fast: ['fast'], hq: ['hq', 'fast'], max: ['max', 'hq', 'fast'] }[opts.bgq] || ['hq', 'fast']).filter(k => !bgBad[k]);
@@ -4862,12 +4938,36 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     }
     return out;
   }
+  // The frame of the result: the whole photo, the subject with even margins, or a square with the subject in the middle (marketplaces ask for it)
+  function bgFrame(r) {
+    const { W, H, cut } = r; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    if (opts.bgcrop !== 'none' || opts.bgshadow) {
+      // a few stray specks far from the subject don't count: a row or a column needs at least some pixels
+      const col = new Int32Array(W), row = new Int32Array(H);
+      for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (cut[i] > 60) { col[x]++; row[y]++; }
+      const min = Math.max(2, Math.round(Math.min(W, H) * 0.004));
+      for (let x = 0; x < W; x++) if (col[x] >= min) { if (x < x0) x0 = x; x1 = x; }
+      for (let y = 0; y < H; y++) if (row[y] >= min) { if (y < y0) y0 = y; y1 = y; }
+    }
+    if (x1 < 0) return { x: 0, y: 0, w: W, h: H, bw: W, bh: H };
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (opts.bgcrop === 'none') return { x: 0, y: 0, w: W, h: H, bw, bh };
+    const m = Math.round(Math.max(bw, bh) * 0.08);
+    let w = bw + m * 2, h = bh + m * 2; if (opts.bgcrop === 'square') w = h = Math.max(w, h);
+    let x = Math.round(x0 + bw / 2 - w / 2), y = Math.round(y0 + bh / 2 - h / 2);
+    if (opts.bgnew === 'blur') { w = Math.min(w, W); h = Math.min(h, H); x = Math.min(W - w, Math.max(0, x)); y = Math.min(H - h, Math.max(0, y)); } // there is no background beyond the photo
+    return { x, y, w, h, bw, bh };
+  }
   async function bgCompose(item, r) {
-    const W = r.W, H = r.H, c = opts.bgnew === 'none' ? document.createElement('canvas') : bgBackdrop(W, H, r.orig, r.cut);
-    if (opts.bgnew === 'none') { c.width = W; c.height = H; }
-    const fg = document.createElement('canvas'); fg.width = W; fg.height = H;
-    fg.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.cut), W, H), 0, 0);
-    c.getContext('2d').drawImage(fg, 0, 0);
+    const fr = bgFrame(r), full = !fr.x && !fr.y && fr.w === r.W && fr.h === r.H, blur = opts.bgnew === 'blur';
+    const back = opts.bgnew === 'none' ? null : blur ? bgBackdrop(r.W, r.H, r.orig, r.cut) : bgBackdrop(fr.w, fr.h, r.orig, r.cut);
+    const c = back && (!blur || full) ? back : document.createElement('canvas');
+    if (c !== back) { c.width = fr.w; c.height = fr.h; if (back) { c.getContext('2d').drawImage(back, -fr.x, -fr.y); back.width = back.height = 0; } }
+    const fg = document.createElement('canvas'); fg.width = r.W; fg.height = r.H;
+    fg.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.cut), r.W, r.H), 0, 0);
+    const g = c.getContext('2d');
+    if (opts.bgshadow) { const m = Math.max(fr.bw, fr.bh); g.shadowColor = 'rgba(0,0,0,.42)'; g.shadowBlur = m * 0.045; g.shadowOffsetY = m * 0.02; }
+    g.drawImage(fg, -fr.x, -fr.y);
     fg.width = fg.height = 0;
     const ext = bgOutExt();
     const name = `${baseOf(item.file.name)}${WORD(opts.bgnew === 'none' ? '-без-фона' : '-новый-фон')}.${ext}`;
