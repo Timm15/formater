@@ -368,6 +368,9 @@ body:has(.picker:not([hidden])) { overflow: hidden; }
 .render-host.vec, .render-host.vec * { font-family: "Fmt Sans" !important; font-kerning: none !important; font-variant-ligatures: none !important; font-feature-settings: normal !important; letter-spacing: 0 !important; word-spacing: 0 !important; text-transform: none !important; text-align: start; }
 .render-host.vec pre, .render-host.vec pre *, .render-host.vec code, .render-host.vec kbd { font-family: "Fmt Mono" !important; }
 .render-host.vec li { list-style: none; }
+.render-host .ta-c, .render-host.vec .ta-c, .render-host.vec .ta-c * { text-align: center; }
+.render-host .ta-r, .render-host.vec .ta-r, .render-host.vec .ta-r * { text-align: right; }
+.render-host hr.pb { visibility: hidden; height: 0; margin: 0; border: 0; }
 .render-host td > :first-child, .render-host th > :first-child { margin-top: 0; }
 .render-host td > :last-child, .render-host th > :last-child { margin-bottom: 0; }
 .render-host.vec blockquote { margin-inline: 0; padding-left: 16px; border-left: 3px solid #c9ced6; }
@@ -628,6 +631,16 @@ details.more-help[open] { display: grid; gap: 8px; }
           </div>
           <p class="hint" id="pdf-hint" data-cats="pdf:png,jpg"></p>
         </div>
+        <div class="set" data-cats="audio:mp3,m4a,ogg video:mp3,m4a,ogg">
+          <h3>Качество звука</h3>
+          <div class="seg words" role="group" aria-label="Качество звука, кбит/с" id="akbps">
+            <button type="button" data-v="0" aria-pressed="true">Авто</button>
+            <button type="button" data-v="128" aria-pressed="false">128</button>
+            <button type="button" data-v="192" aria-pressed="false">192</button>
+            <button type="button" data-v="320" aria-pressed="false">320</button>
+          </div>
+          <p class="hint">Килобит в секунду. Авто: не хуже исходного звука и без лишнего веса. 128 хватает для речи, 192 для музыки, 320 — самое высокое качество MP3.</p>
+        </div>
         <div class="set" data-cats="audio:txt,srt video:txt,srt">
           <h3>Расшифровка речи</h3>
           <div class="field">
@@ -696,7 +709,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         </div>
         <div class="set" data-cats="doc:pdf table:pdf">
           <h3>Документы в PDF</h3>
-          <p class="hint">Страницы A4 сохраняются как изображения: вёрстка и кириллица точно как на экране, но текст в PDF не выделяется.</p>
+          <p class="hint">Страницы A4 с настоящим текстом: его можно выделять, искать и копировать. Размер картинок, выравнивание и разрывы страниц из Word сохраняются.</p>
         </div>
       </div>
 
@@ -839,8 +852,17 @@ details.more-help[open] { display: grid; gap: 8px; }
             <input type="text" id="pdf-pw" autocomplete="off" spellcheck="false" autocapitalize="off">
             <p class="hint" id="pw-hint"></p>
           </div>
+          <div class="field" id="split-field" hidden>
+            <span id="split-by-label">Как разделить</span>
+            <div class="seg words" role="group" aria-labelledby="split-by-label" id="split-by">
+              <button type="button" data-v="each" aria-pressed="true">По одной</button>
+              <button type="button" data-v="ranges" aria-pressed="false">Части</button>
+              <button type="button" data-v="every" aria-pressed="false">Поровну</button>
+            </div>
+            <div class="field-row" id="split-n-row" hidden><label for="split-n">Страниц в каждой части</label><input type="number" id="split-n" min="1" max="1000" step="1" style="width:96px"></div>
+          </div>
           <div class="field" id="pt-pages-field">
-            <label for="pt-pages">Страницы</label>
+            <label for="pt-pages" id="pt-pages-label">Страницы</label>
             <input type="text" id="pt-pages" placeholder="например 1-3, 7, 10-" autocomplete="off" spellcheck="false">
           </div>
           <div class="field" id="prot-field">
@@ -1232,6 +1254,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     aacenc: ['@mediabunny/aac-encoder@1.66.8/dist/bundles/mediabunny-aac-encoder.min.js'],
     ac3: ['@mediabunny/ac3@1.66.8/dist/bundles/mediabunny-ac3.min.js'],
     dts: ['@mediabunny/dts@1.66.8/dist/bundles/mediabunny-dts.min.js'],
+    flacenc: ['@mediabunny/flac-encoder@1.66.8/dist/bundles/mediabunny-flac-encoder.min.js'],
   };
   const MODULES = {
     mediabunny: 'mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs',
@@ -1265,20 +1288,20 @@ details.more-help[open] { display: grid; gap: 8px; }
   // ---------- Formats ----------
   const KIND = {
     png: 'image', jpg: 'image', jpeg: 'image', jfif: 'image', webp: 'image', gif: 'image', bmp: 'image', svg: 'image', avif: 'image', ico: 'image', heic: 'image', heif: 'image', tif: 'image', tiff: 'image',
-    mp4: 'video', m4v: 'video', mov: 'video', webm: 'video', mkv: 'video', ts: 'video', mts: 'video', ogv: 'video', '3gp': 'video',
-    mp3: 'audio', wav: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', m4a: 'audio', aac: 'audio', flac: 'audio', weba: 'audio',
+    mp4: 'video', m4v: 'video', mov: 'video', webm: 'video', mkv: 'video', ts: 'video', mts: 'video', m2ts: 'video', ogv: 'video', '3gp': 'video', avi: 'video', wmv: 'video', asf: 'video', flv: 'video', f4v: 'video', mpg: 'video', mpeg: 'video', vob: 'video', divx: 'video',
+    mp3: 'audio', wav: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', m4a: 'audio', aac: 'audio', flac: 'audio', weba: 'audio', m4b: 'audio', mka: 'audio', wma: 'audio', aiff: 'audio', aif: 'audio', amr: 'audio', caf: 'audio', ac3: 'audio', mp2: 'audio', ape: 'audio',
     pdf: 'pdf',
     csv: 'sheet', tsv: 'sheet', xlsx: 'sheet', xls: 'sheet', ods: 'sheet',
     json: 'json', md: 'md', markdown: 'md', html: 'html', htm: 'html', docx: 'docx', txt: 'txt', log: 'txt',
   };
   const FAMILY = { image: 'image', video: 'video', audio: 'audio', pdf: 'pdf', sheet: 'table', json: 'table', md: 'doc', html: 'doc', docx: 'doc', txt: 'doc' };
-  const OUT_FAMILY = { avif: 'image', srt: 'doc', png: 'image', jpg: 'image', webp: 'image', gif: 'image', bmp: 'image', ico: 'image', pdf: 'pdf', mp4: 'video', webm: 'video', mov: 'video', mkv: 'video', mp3: 'audio', wav: 'audio', ogg: 'audio', m4a: 'audio', csv: 'table', xlsx: 'table', ods: 'table', json: 'table', html: 'doc', md: 'doc', txt: 'doc', docx: 'doc', zip: 'other' };
-  const LABEL = { avif: 'AVIF', srt: 'SRT', png: 'PNG', jpg: 'JPG', webp: 'WEBP', gif: 'GIF', bmp: 'BMP', ico: 'ICO', pdf: 'PDF', mp4: 'MP4', webm: 'WEBM', mov: 'MOV', mkv: 'MKV', mp3: 'MP3', wav: 'WAV', ogg: 'OGG', m4a: 'M4A', txt: 'TXT', csv: 'CSV', xlsx: 'XLSX', ods: 'ODS', json: 'JSON', html: 'HTML', md: 'MD', docx: 'DOCX' };
-  const ORDER = ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'docx', 'xlsx', 'ods', 'csv', 'json', 'html', 'md', 'txt', 'srt'];
+  const OUT_FAMILY = { avif: 'image', srt: 'doc', png: 'image', jpg: 'image', webp: 'image', gif: 'image', bmp: 'image', ico: 'image', pdf: 'pdf', mp4: 'video', webm: 'video', mov: 'video', mkv: 'video', mp3: 'audio', wav: 'audio', ogg: 'audio', m4a: 'audio', flac: 'audio', csv: 'table', xlsx: 'table', ods: 'table', json: 'table', html: 'doc', md: 'doc', txt: 'doc', docx: 'doc', zip: 'other' };
+  const LABEL = { avif: 'AVIF', srt: 'SRT', png: 'PNG', jpg: 'JPG', webp: 'WEBP', gif: 'GIF', bmp: 'BMP', ico: 'ICO', pdf: 'PDF', mp4: 'MP4', webm: 'WEBM', mov: 'MOV', mkv: 'MKV', mp3: 'MP3', wav: 'WAV', ogg: 'OGG', m4a: 'M4A', flac: 'FLAC', txt: 'TXT', csv: 'CSV', xlsx: 'XLSX', ods: 'ODS', json: 'JSON', html: 'HTML', md: 'MD', docx: 'DOCX' };
+  const ORDER = ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'docx', 'xlsx', 'ods', 'csv', 'json', 'html', 'md', 'txt', 'srt'];
   const MATRIX = [
     ['Фото и картинки', ['jpg', 'png', 'webp', 'heic', 'gif', 'bmp', 'tiff', 'svg', 'avif', 'ico'], ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'txt']],
-    ['Видео', ['mp4', 'mov', 'webm', 'mkv', 'm4v', 'ts', 'ogv', '3gp'], ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt']],
-    ['Аудио', ['mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'aac'], ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt']],
+    ['Видео', ['mp4', 'mov', 'webm', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'm4v', 'ts', 'ogv', '3gp'], ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'txt', 'srt']],
+    ['Аудио', ['mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'aac', 'wma', 'aiff', 'amr'], ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'txt', 'srt']],
     ['PDF', ['pdf'], ['docx', 'png', 'jpg', 'txt']],
     ['Таблицы', ['xlsx', 'xls', 'ods', 'csv', 'tsv'], ['xlsx', 'ods', 'csv', 'json', 'html', 'md', 'pdf']],
     ['Данные', ['json'], ['xlsx', 'csv', 'html', 'md', 'pdf']],
@@ -1286,20 +1309,20 @@ details.more-help[open] { display: grid; gap: 8px; }
     ['Markdown', ['md'], ['docx', 'html', 'pdf', 'txt']],
     ['Веб-страницы', ['html'], ['docx', 'md', 'pdf', 'txt']],
     ['Текст', ['txt'], ['docx', 'pdf', 'html']],
-    ['Обрезка', ['mp3', 'wav', 'm4a', 'ogg', 'mp4', 'mov', 'webm', 'mkv'], ['mp3', 'wav', 'm4a', 'ogg', 'mp4', 'webm', 'mov', 'mkv']],
+    ['Обрезка', ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'mp4', 'mov', 'webm', 'mkv', 'avi'], ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'mp4', 'webm', 'mov', 'mkv']],
     ['Работа с PDF', ['pdf', 'jpg', 'png', 'webp', 'heic'], ['pdf']],
     ['Сжатие', ['jpg', 'png', 'webp', 'heic', 'pdf', 'mp4', 'mov', 'webm', 'mp3', 'wav'], ['jpg', 'png', 'webp', 'pdf', 'mp4', 'webm', 'mp3']],
     ['Метаданные', ['jpg', 'png', 'webp', 'heic', 'mp4', 'mov', 'mp3', 'wav', 'pdf', 'docx', 'xlsx'], ['jpg', 'png', 'webp', 'mp4', 'mov', 'mp3', 'wav', 'pdf', 'docx', 'xlsx']],
   ];
   function extOf(name) { const m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toLowerCase() : ''; }
   function baseOf(name) { return name.replace(/\.[^.]+$/, '') || 'file'; }
-  function normExt(e) { return ({ jpeg: 'jpg', jfif: 'jpg', htm: 'html', markdown: 'md', tif: 'tiff', m4v: 'mp4', oga: 'ogg', opus: 'ogg' })[e] || e; }
+  function normExt(e) { return ({ jpeg: 'jpg', jfif: 'jpg', htm: 'html', markdown: 'md', tif: 'tiff', m4v: 'mp4', oga: 'ogg', opus: 'ogg', m4b: 'm4a' })[e] || e; }
   function targetsFor(ext, kind, keepOwn = false, frames = 1) {
     const e = normExt(ext);
     const list = {
       image: ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'txt'],
-      video: ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
-      audio: ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
+      video: ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'flac', 'txt', 'srt'],
+      audio: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'txt', 'srt'],
       pdf: ['docx', 'png', 'jpg', 'txt'],
       sheet: ['xlsx', 'ods', 'csv', 'json', 'html', 'md', 'pdf'],
       json: ['xlsx', 'csv', 'html', 'md', 'pdf'],
@@ -1380,7 +1403,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   let pixelNote = false;
 
   // ---------- Settings ----------
-  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
+  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian', akbps: 0, splitBy: 'each', splitN: 2 };
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('formater-opts') || 'null'); } catch { return null; } },
     set(v) { try { localStorage.setItem('formater-opts', JSON.stringify(v)); } catch {} },
@@ -1441,6 +1464,10 @@ details.more-help[open] { display: grid; gap: 8px; }
   bindSeg('ptool', 'ptool', String, () => { ptoolUi(); setGoLabel(); resetDone(); renderQueue(); });
   bindSeg('prot', 'prot', Number);
   bindSeg('wm-mode', 'wmMode', String);
+  bindSeg('akbps', 'akbps', Number, resetDone);
+  bindSeg('split-by', 'splitBy', String, () => ptoolUi());
+  $('split-n').value = opts.splitN;
+  $('split-n').addEventListener('input', e => { opts.splitN = Math.max(1, Math.floor(+e.target.value) || 1); store.set(opts); });
   bindSeg('pnum-pos', 'pnumPos', String);
   bindSeg('pnum-fmt', 'pnumFmt', String);
   const wmUi = () => { $('wm-text').value = opts.wmText; $('wm-op').value = opts.wmOpacity; $('wm-op-out').textContent = opts.wmOpacity + '%'; $('pnum').checked = opts.pnum; $('pnum-opts').hidden = !opts.pnum; };
@@ -1461,10 +1488,19 @@ details.more-help[open] { display: grid; gap: 8px; }
     sign: 'Нажмите «Разместить» у файла: на странице можно расписаться, вписать текст и дату и перетащить их на место. Потом нажмите «Сохранить».',
     stamp: 'На каждую страницу ляжет водяной знак и, если нужно, номер. Фото тоже можно: знак ляжет поверх картинки.',
   };
+  const SPLIT_HINT = {
+    each: PT_HINT.split,
+    ranges: 'Каждая часть через запятую станет отдельным PDF: «1-3, 4-10» даст два файла. Одно число — файл из одной страницы, «11-» — до конца.',
+    every: 'PDF разрежется на равные части. В последней может быть меньше страниц.',
+  };
   function ptoolUi() {
-    $('pt-hint').textContent = PT_HINT[opts.ptool] || '';
+    const split = opts.ptool === 'split';
+    $('pt-hint').textContent = (split ? SPLIT_HINT[opts.splitBy] : PT_HINT[opts.ptool]) || '';
+    $('split-field').hidden = !split; $('split-n-row').hidden = opts.splitBy !== 'every';
+    $('pt-pages-label').textContent = split && opts.splitBy === 'ranges' ? 'Части через запятую' : 'Страницы';
+    $('pt-pages').placeholder = split && opts.splitBy === 'ranges' ? 'например 1-3, 4-10, 11-' : 'например 1-3, 7, 10-';
     $('prot-field').hidden = opts.ptool !== 'rotate';
-    $('pt-pages-field').hidden = ['merge', 'protect', 'unlock', 'sign', 'pages'].includes(opts.ptool);
+    $('pt-pages-field').hidden = ['merge', 'protect', 'unlock', 'sign', 'pages'].includes(opts.ptool) || (split && opts.splitBy === 'every');
     if ($('stamp-set')) $('stamp-set').hidden = opts.ptool !== 'stamp';
     $('pw-field').hidden = !['protect', 'unlock'].includes(opts.ptool);
     $('pw-label').textContent = opts.ptool === 'protect' ? 'Новый пароль' : 'Пароль от PDF';
@@ -1769,7 +1805,7 @@ details.more-help[open] { display: grid; gap: 8px; }
           if (plan.no) status = `<span class="status-warn">${esc(plan.no)}</span>`;
           else right = `<div class="to">${trimBtn}${editBtn}<span class="squeeze">сжать в</span>${chip(LABEL[plan.out], OUT_FAMILY[plan.out])}</div>`;
         } else {
-          const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link, it.frames);
+          const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link || hasFx(it), it.frames);
           if (!list.includes(it.target)) it.target = defaultTarget(it.ext, it.kind);
           if (it.frames > 1 && it.target !== 'mp4' && it.status === 'ready') status = '<span class="status-warn">Возьмётся только первый кадр. Движение сохранится в MP4</span>';
           right = `<div class="to">${trimBtn}${editBtn}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
@@ -1778,7 +1814,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         return `<li class="row">
           <div class="thumb" data-view="${it.id}" role="button" tabindex="0" aria-label="Открыть ${esc(it.file.name)}">${thumb}</div>
           <div class="meta"><span class="name" data-view="${it.id}" title="Открыть ${esc(it.file.name)}">${esc(it.file.name)}</span>
-            <span class="sub">${chip(it.ext || '?', fam)}<span class="num">${fmtSize(it.file.size)}</span>${it.pages ? `<span class="num">${it.pages} стр.</span>` : ''}${tr ? `<span class="tag-trim">✂ ${fmtT(tr.start)}–${fmtT(tr.end == null ? it.dur : tr.end)}</span>` : ''}<span data-status="${it.id}">${status}</span></span></div>
+            <span class="sub">${chip(it.ext || '?', fam)}<span class="num">${fmtSize(srcSize(it))}</span>${it.pages ? `<span class="num">${it.pages} стр.</span>` : ''}${tr ? `<span class="tag-trim">✂ ${fmtT(tr.start)}–${fmtT(tr.end == null ? it.dur : tr.end)}</span>` : ''}<span data-status="${it.id}">${status}</span></span></div>
           ${right}
           <button class="icon-btn" type="button" data-remove="${it.id}" aria-label="Убрать ${esc(it.file.name)}"${busy ? ' disabled' : ''}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </li>${it.edit && (trimMode || compress || opts.mode === 'convert') ? trimEditor(it) : ''}${metaMode && metaOk(it) && it.metaOpen ? metaPanel(it) : ''}`;
@@ -1851,6 +1887,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       ] },
       audio: { title: 'Аудио', items: [
         'MP3 играет везде. WAV без потерь, но весит в 5–10 раз больше. M4A и OGG дают хорошее качество при малом весе.',
+        'FLAC хранит звук без потерь и весит примерно вдвое меньше WAV.',
         ['TXT расшифрует речь в текст, SRT сделает субтитры. Подходит для лекций, интервью и голосовых сообщений.', 'audio:txt,srt'],
         'Ножницы справа от файла обрезают начало и конец. Тяните края на волне и слушайте результат до сохранения.',
         'Чтобы только обрезать, оставьте тот же формат: он появится в списке после обрезки.',
@@ -1933,6 +1970,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         'Двигайте левый и правый край на волне: сохранится только светлая часть.',
         'Кнопка «Прослушать» играет выбранный участок, так легко поймать нужную секунду.',
         'Чтобы не терять качество, оставьте тот же формат. Нужен другой, например MP3 для телефона, выберите его справа от файла.',
+        'Плавное начало и конец убирают резкий обрыв, громкость поправит тихую запись. Их можно применить и без обрезки.',
         'Файлов можно добавить сразу несколько: каждый обрежется по своему участку.',
       ] },
     },
@@ -2099,9 +2137,12 @@ details.more-help[open] { display: grid; gap: 8px; }
     const t = activeTrim(it);
     return t ? { trim: { start: t.start + off, ...(t.end != null ? { end: t.end + off } : {}) } } : {};
   }
+  const FADES = [[0, 'нет'], [0.5, '0,5 с'], [1, '1 с'], [2, '2 с'], [3, '3 с'], [5, '5 с'], [10, '10 с']];
+  const VOLS = [[0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%'], [1.5, '150%'], [2, '200%'], [3, '300%'], [4, '400%']];
+  const fxSel = (it, key, name, list, dis) => `<label>${name} <select data-fx="${key}" data-fxid="${it.id}"${dis}>${list.map(([v, t]) => `<option value="${v}"${v === (it[key] ?? (key === 'vol' ? 1 : 0)) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
   function trimEditor(it) {
     const ready = !!it.dur && it.t1 != null;
-    const state = it.waveState === 'loading' ? 'Загружаю звук…'
+    const state = it.waveState === 'loading' ? (oldFormat(it) ? 'Читаю старый формат, это может занять минуту…' : 'Загружаю звук…')
       : !ready ? 'Не удалось определить длительность файла.'
       : it.waveState === 'none' ? 'Волну показать не получилось, но обрезать по времени можно.' : '';
     const dis = ready ? '' : ' disabled';
@@ -2115,7 +2156,10 @@ details.more-help[open] { display: grid; gap: 8px; }
         <button class="btn" type="button" data-play="${it.id}"${dis}>▶ Прослушать</button>
         <button class="btn ghost" type="button" data-reset="${it.id}"${dis}>Сбросить</button>
       </div>
-      <p class="hint">Тяните края выбранного участка на волне или впишите время, например 1:23.5. Чтобы только обрезать, оставьте тот же формат.</p>
+      <div class="trim-row fx-row">
+        ${fxSel(it, 'fin', 'Плавное начало', FADES, dis)}${fxSel(it, 'fout', 'Плавный конец', FADES, dis)}${fxSel(it, 'vol', 'Громкость', VOLS, dis)}
+      </div>
+      <p class="hint">Тяните края выбранного участка на волне или впишите время, например 1:23.5. Чтобы только обрезать, оставьте тот же формат. Громче 100% слышно уже в готовом файле.</p>
     </li>`;
   }
   function drawWave(it, playT) {
@@ -2169,6 +2213,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   async function loadWave(it) {
     if (it.waveState) return;
     it.waveState = 'loading';
+    if (oldFormat(it)) { try { await ffReady(it); } catch (e) { console.warn(e); it.waveState = 'none'; if (!(e instanceof Stopped)) toast(e.message); renderQueue(); return; } }
     try {
       if (it.file.size > 150 * 1024 * 1024) throw new Error('big');
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -2200,7 +2245,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     renderQueue();
   }
   function afterTrim(it) {
-    if (activeTrim(it) && !it.touched && it.kind === 'audio') {
+    if ((activeTrim(it) || hasFx(it)) && !it.touched && it.kind === 'audio') {
       const own = normExt(it.ext);
       if (targetsFor(it.ext, it.kind, true).includes(own)) it.target = own;
     }
@@ -2212,6 +2257,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (!it || player.paused) { if (btn) btn.textContent = '▶ Прослушать'; if (it) drawWave(it); return; }
     if (player.currentTime >= it.t1 - 0.03) player.pause();
     if (btn) btn.textContent = '■ Стоп';
+    { const at = player.currentTime, left = it.t1 - at, from = at - it.t0; // the fades and a lower volume are heard before saving
+      player.volume = Math.min(1, Math.max(0, (it.vol || 1) * (it.fin ? Math.min(1, from / it.fin) : 1) * (it.fout ? Math.min(1, left / it.fout) : 1))); }
     drawWave(it, player.currentTime);
     requestAnimationFrame(tickPlay);
   }
@@ -2280,8 +2327,13 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (rb) {
       const it = items.find(i => i.id === +rb.dataset.reset); if (!it) return;
       if (player._id === it.id) player.pause();
-      it.t0 = 0; it.t1 = it.dur; renderQueue();
+      it.t0 = 0; it.t1 = it.dur; it.fin = it.fout = 0; it.vol = 1; renderQueue();
     }
+  });
+  $('queue').addEventListener('change', e => {
+    const s = e.target.closest('select[data-fx]'); if (!s) return;
+    const it = items.find(i => i.id === +s.dataset.fxid); if (!it) return;
+    it[s.dataset.fx] = +s.value; afterTrim(it); if (it.status !== 'working') { it.status = 'ready'; it.note = ''; } renderQueue();
   });
   $('queue').addEventListener('change', e => {
     const inp = e.target.closest('input[data-time]'); if (!inp) return;
@@ -2735,14 +2787,55 @@ details.more-help[open] { display: grid; gap: 8px; }
     }
     return blob;
   }
+  // 256 colours aren't enough for a photo, so the error of every pixel is passed on to its neighbours (Floyd–Steinberg):
+  // skies and faces stay smooth instead of breaking into stripes. Drawings with few colours keep them exactly
   async function gifFromCanvas(c) {
-    const { GIFEncoder, quantize, applyPalette } = await mod('gifenc');
-    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    const palette = quantize(data, 256, { format: 'rgba4444', oneBitAlpha: true });
-    const index = applyPalette(data, palette, 'rgba4444');
-    const transparentIndex = palette.findIndex(p => p[3] === 0);
+    const { GIFEncoder, quantize } = await mod('gifenc');
+    const W = c.width, H = c.height, P = W * H, px = c.getContext('2d').getImageData(0, 0, W, H).data;
+    let clear = false; const exact = new Map();
+    for (let i = 0; i < P; i++) {
+      const j = i * 4;
+      if (px[j + 3] < 128) { clear = true; continue; }
+      if (exact.size <= 256) { const k = px[j] << 16 | px[j + 1] << 8 | px[j + 2]; if (!exact.has(k)) exact.set(k, exact.size); }
+    }
+    const room = clear ? 255 : 256, index = new Uint8Array(P);
+    let palette;
+    if (exact.size <= room) {
+      palette = [...exact.keys()].map(k => [k >> 16, k >> 8 & 255, k & 255]);
+      for (let i = 0; i < P; i++) { const j = i * 4; index[i] = px[j + 3] < 128 ? palette.length : exact.get(px[j] << 16 | px[j + 1] << 8 | px[j + 2]); }
+    } else {
+      // the palette is counted on a sample of the visible pixels: a few hundred thousand are plenty
+      const step = Math.max(1, Math.floor(P / 4e5)), take = new Uint8ClampedArray(Math.ceil(P / step) * 4); let n = 0;
+      for (let i = 0; i < P; i += step) { const j = i * 4; if (px[j + 3] < 128) continue; take[n] = px[j]; take[n + 1] = px[j + 1]; take[n + 2] = px[j + 2]; take[n + 3] = 255; n += 4; }
+      palette = quantize(take.slice(0, n), room, { format: 'rgb565' }).map(q => q.slice(0, 3));
+      const near = new Int16Array(32768).fill(-1), K = palette.length;
+      const find = (r, g, b) => {
+        const key = r >> 3 << 10 | g >> 3 << 5 | b >> 3; if (near[key] >= 0) return near[key];
+        let best = 0, d = Infinity;
+        for (let i = 0; i < K; i++) { const q = palette[i], dr = q[0] - r, dg = q[1] - g, db = q[2] - b, e = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (e < d) { d = e; best = i; } }
+        return near[key] = best;
+      };
+      const lim = v => v < 0 ? 0 : v > 255 ? 255 : v;
+      let cur = new Float32Array((W + 2) * 3), next = new Float32Array((W + 2) * 3);
+      for (let y = 0; y < H; y++) {
+        const back = y & 1; // every other row goes backwards, so the grain has no direction
+        for (let n = 0; n < W; n++) {
+          const x = back ? W - 1 - n : n, i = y * W + x, j = i * 4, o = (x + 1) * 3, f = back ? -3 : 3;
+          if (px[j + 3] < 128) { index[i] = K; continue; }
+          const r = lim(px[j] + cur[o]), g = lim(px[j + 1] + cur[o + 1]), b = lim(px[j + 2] + cur[o + 2]), q = find(r | 0, g | 0, b | 0), pal = palette[q];
+          index[i] = q;
+          for (let k = 0; k < 3; k++) {
+            const e = ((k === 0 ? r : k === 1 ? g : b) - pal[k]) * 0.9;
+            cur[o + f + k] += e * 7 / 16; next[o - f + k] += e * 3 / 16; next[o + k] += e * 5 / 16; next[o + f + k] += e / 16;
+          }
+        }
+        [cur, next] = [next, cur]; next.fill(0);
+        if (y % 400 === 399) await tick();
+      }
+    }
+    if (clear) palette.push([255, 255, 255]);
     const gif = GIFEncoder();
-    gif.writeFrame(index, c.width, c.height, { palette, transparent: transparentIndex >= 0, transparentIndex: Math.max(0, transparentIndex) });
+    gif.writeFrame(index, W, H, { palette, transparent: clear, transparentIndex: clear ? palette.length - 1 : 0 });
     gif.finish();
     return new Blob([gif.bytes()], { type: 'image/gif' });
   }
@@ -2875,7 +2968,155 @@ details.more-help[open] { display: grid; gap: 8px; }
       blob: type => new Blob(Array.from({ length: Math.ceil(size / PAGE) }, (_, i) => (pages[i] || new Uint8Array(PAGE)).subarray(0, Math.min(PAGE, size - i * PAGE))), { type }),
     };
   }
-  const AUDIO_ONLY = ['mp3', 'wav', 'ogg', 'm4a'];
+  // ---------- Old and rare formats (AVI, WMV, FLV, MPG, WMA…) and codecs the browser lacks: FFmpeg in its own worker, loaded only for them ----------
+  const FF_EXT = new Set(['avi', 'divx', 'wmv', 'asf', 'flv', 'f4v', 'mpg', 'mpeg', 'vob', 'ogv', 'wma', 'aiff', 'aif', 'amr', 'caf', 'ac3', 'mp2', 'ape']);
+  const FF_LIB = '@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core';
+  const FF_WORKER = `
+    let core = null, log = [], note = null;
+    const boot = async (js, wasm) => {
+      importScripts(js);
+      core = await createFFmpegCore({ mainScriptUrlOrBlob: js + '#' + btoa(JSON.stringify({ wasmURL: wasm, workerURL: '' })) });
+      core.setLogger(m => { log.push(m.message); if (log.length > 400) log.shift(); const t = /time=(\\d+):(\\d+):([\\d.]+)/.exec(m.message); if (t && note) note(+t[1] * 3600 + +t[2] * 60 + +t[3]); });
+      core.setTimeout(-1);
+    };
+    const run = args => { log = []; core.exec(...args); const r = core.ret; core.reset(); return r; };
+    self.onmessage = async e => {
+      const m = e.data;
+      try {
+        if (m.js) { await boot(m.js, m.wasm); postMessage({ ready: true }); return; }
+        const FS = core.FS;
+        try { FS.mkdir('/in'); } catch {}
+        FS.mount(FS.filesystems.WORKERFS, { blobs: [{ name: 'f', data: m.file }] }, '/in');
+        try {
+          run(['-hide_banner', '-i', '/in/f']);
+          const info = log.join('\\n'), v = /Stream #[^\\n]*Video: (\\w+)([^\\n]*)/.exec(info.replace(/Video: (mjpeg|png)[^\\n]*attached pic[^\\n]*/g, '')), a = /Stream #[^\\n]*Audio: (\\w+)/.exec(info), d = /Duration: (\\d+):(\\d+):([\\d.]+)/.exec(info);
+          const dur = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
+          if (!v && !a) throw new Error('unreadable');
+          if (m.sound && !a) throw new Error('nosound');
+          note = t => postMessage({ part: dur ? Math.min(0.99, t / dur) : 0 });
+          const out = m.sound || !v ? '/out.wav' : '/out.mp4';
+          const wav = ['-map', '0:a:0', '-vn', '-c:a', 'pcm_s16le', out];
+          const keep = v && v[1] === 'h264' && !/yuv4(22|44)|10le/.test(v[2]);
+          const slow = v && /^(hevc|vp9|av1)$/.test(v[1]);
+          const enc = ['-c:v', 'libx264', '-preset', slow ? 'ultrafast' : 'veryfast', '-crf', slow ? '20' : '19', '-pix_fmt', 'yuv420p', '-vf', (/interlaced|top first|bottom first|(top|bottom) coded first/.test(v ? v[2] : '') ? 'yadif=deint=interlaced,' : '') + 'scale=trunc(iw*sar/2)*2:trunc(ih/2)*2,setsar=1'];
+          const tail = [...(a ? ['-map', '0:a:0', ...(a[1] === 'aac' ? ['-c:a', 'copy', '-bsf:a', 'aac_adtstoasc'] : ['-c:a', 'aac', '-b:a', '192k'])] : []), '-movflags', '+faststart', out];
+          const head = ['-hide_banner', '-y', '-fflags', '+genpts+discardcorrupt', '-i', '/in/f'];
+          const size = () => { try { return FS.stat(out).size; } catch { return 0; } };
+          let r;
+          if (out === '/out.wav') r = run([...head, ...wav]);
+          else {
+            r = keep ? run([...head, '-map', '0:v:0', '-c:v', 'copy', ...tail]) : 1;
+            if (r || size() < 1000) { try { FS.unlink(out); } catch {} r = run([...head, '-map', '0:v:0', ...enc, ...tail]); }
+          }
+          if (size() < 100) throw new Error('unreadable ' + log.slice(-6).join(' | '));
+          const bytes = FS.readFile(out); FS.unlink(out);
+          postMessage({ done: true, sound: out === '/out.wav', bytes }, [bytes.buffer]);
+        } finally { note = null; try { FS.unmount('/in'); } catch {} }
+      } catch (err) { postMessage({ error: String(err && err.message || err) }); }
+    };`;
+  let ffW = null; // { worker, ready, job }
+  function ffStop() { if (ffW) { const w = ffW; ffW = null; w.worker.terminate(); w.kill(new Stopped()); if (w.job) w.job.rej(new Stopped()); } }
+  function ffStart(it) {
+    if (ffW) return ffW;
+    const w = ffW = { worker: new Worker(URL.createObjectURL(new Blob([FF_WORKER], { type: 'text/javascript' }))), job: null };
+    w.ready = Promise.race([new Promise((_, rej) => { w.kill = rej; }), (async () => {
+      const get = (ext, type) => fromCdn(FF_LIB + ext, async u => {
+        const r = await fetch(u); if (!r.ok) throw new Error(LOAD_ERR);
+        const rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (ext === '.wasm') setNote(it, `загружаю декодер ${Math.min(99, Math.round(got / 32.3e6 * 100))}%`); }
+        return URL.createObjectURL(new Blob(parts, { type }));
+      });
+      let js, wasm;
+      try { js = await get('.js', 'text/javascript'); wasm = await get('.wasm', 'application/wasm'); }
+      catch (e) { console.warn('ffmpeg', e); throw new Error('Для этого формата нужен дополнительный декодер (32 МБ, один раз), а он не загрузился. Проверьте интернет и попробуйте ещё раз.'); }
+      await new Promise((res, rej) => {
+        w.worker.onmessage = e => (e.data.ready ? res() : rej(new Error('Декодер не запустился в этом браузере. Попробуйте Chrome, Edge или Firefox.')));
+        w.worker.onerror = () => rej(new Error('Декодер не запустился в этом браузере. Попробуйте Chrome, Edge или Firefox.'));
+        w.worker.postMessage({ js, wasm });
+      });
+      URL.revokeObjectURL(js); URL.revokeObjectURL(wasm);
+    })()]);
+    w.ready.catch(() => { if (ffW === w) { ffW = null; w.worker.terminate(); } });
+    return w;
+  }
+  let ffLine = Promise.resolve(); // one file at a time: the decoder has one memory for all
+  function ffRun(it, sound) {
+    const go = ffLine.then(async () => {
+      const w = ffStart(it), t0 = Date.now();
+      await w.ready;
+      const r = await new Promise((res, rej) => {
+        w.job = { rej };
+        w.worker.onmessage = ({ data: m }) => {
+          if (m.part != null) { const left = m.part > 0.03 ? (Date.now() - t0) / m.part * (1 - m.part) / 1000 : 0; setNote(it, `читаю старый формат ${Math.round(m.part * 100)}%${left > 90 ? `, ещё около ${Math.round(left / 60)} мин` : ''}`); }
+          else if (m.error) rej(new Error(m.error === 'nosound' ? 'В этом видео нет звуковой дорожки.' : 'Не удалось прочитать файл: он повреждён или в очень редком формате.')), console.warn('ffmpeg', m.error);
+          else if (m.done) res(m);
+        };
+        w.worker.onerror = e => { rej(new Error(/memory/i.test(e.message || '') ? 'Не хватило памяти. Попробуйте файл поменьше или закройте другие вкладки.' : 'Декодер остановился на этом файле.')); if (ffW === w) { ffW = null; w.worker.terminate(); } };
+        w.worker.postMessage({ file: it.file, sound });
+      }).finally(() => { w.job = null; });
+      const ext = r.sound ? 'wav' : 'mp4';
+      return new File([r.bytes], `${baseOf(it.file.name)}.${ext}`, { type: r.sound ? 'audio/wav' : 'video/mp4' });
+    });
+    ffLine = go.catch(() => {});
+    return go;
+  }
+  const srcSize = it => (it.orig || it.file).size;
+  const oldFormat = it => FF_EXT.has(it.ext) && !it.orig;
+  // The item gets an ordinary MP4 or WAV inside, everything after that works as with any other file
+  async function ffReady(it) {
+    if (it.orig) return;
+    const f = await ffRun(it, it.kind === 'audio');
+    it.orig = it.file; it.file = f;
+    if (it.kind === 'video' && !it.thumb) videoThumb(it);
+    else if (!it.dur) probeAudioDur(it);
+  }
+  // Runs a job; when the browser can't read the codec inside, the file goes through the decoder and the job runs again
+  async function withDecoder(it, job, soundOnly) {
+    if (oldFormat(it)) {
+      if (soundOnly && it.kind === 'video') { it.wav = it.wav || await ffRun(it, true); return job(Object.assign(Object.create(it), { file: it.wav })); }
+      await ffReady(it);
+    }
+    try { return await job(it); }
+    catch (e) {
+      if (!e || !e.codec || it.orig || stopRequested) throw e;
+      if (soundOnly && it.kind === 'video') { it.wav = it.wav || await ffRun(it, true); return job(Object.assign(Object.create(it), { file: it.wav })); }
+      await ffReady(it);
+      return job(it);
+    }
+  }
+  const codecError = m => Object.assign(new Error(m), { codec: true });
+
+  // ---------- Sound: fades, volume, bitrate ----------
+  const hasFx = it => !!(it.fin || it.fout || (it.vol && it.vol !== 1));
+  function soundFx(M, item) {
+    const t = activeTrim(item), len = t ? (t.end == null ? item.dur : t.end) - t.start : item.dur || Infinity;
+    // two fades never overlap: on a short piece they share it
+    let a = item.fin || 0, b = item.fout || 0; if (a + b > len) { const k = len / (a + b); a *= k; b *= k; }
+    const vol = item.vol || 1;
+    return s => {
+      const n = s.numberOfFrames, ch = s.numberOfChannels, sr = s.sampleRate, d = new Float32Array(n * ch), t0 = s.timestamp;
+      s.copyTo(d, { planeIndex: 0, format: 'f32' });
+      for (let i = 0; i < n; i++) {
+        const at = t0 + i / sr; let g = vol;
+        if (a && at < a) g *= Math.max(0, at / a);
+        if (b && at > len - b) g *= Math.max(0, (len - at) / b);
+        for (let c = 0; c < ch; c++) { let v = d[i * ch + c] * g; if (vol > 1) { const m = Math.abs(v); if (m > 0.8) v = Math.sign(v) * (0.8 + 0.2 * Math.tanh((m - 0.8) / 0.2)); } d[i * ch + c] = v; } // louder without crackling
+      }
+      return new M.AudioSample({ data: d, format: 'f32', numberOfChannels: ch, sampleRate: sr, timestamp: t0 });
+    };
+  }
+  // MP3 was always written at 320 kbit/s, twice heavier than most sources need. Now it follows the source, or what the user picked
+  async function soundRate(item, target, at, a) {
+    if (!['mp3', 'm4a', 'ogg'].includes(target)) return a;
+    if (opts.akbps && opts.mode === 'convert') return { ...a, bitrate: opts.akbps * 1000, forceTranscode: true };
+    if (target !== 'mp3') return a;
+    const codec = await at.getCodec().catch(() => ''), st = /^pcm|flac|alac/.test(codec || 'pcm') ? null : await at.computePacketStats(400).catch(() => null);
+    if (!st || !st.averageBitrate) return { ...a, bitrate: FF_EXT.has(item.ext) && !/^(aiff?|ape|caf)$/.test(item.ext) ? 192000 : 320000 }; // no loss in the source, nothing to lose here
+    const want = st.averageBitrate / 1000 * (codec === 'mp3' ? 1 : 1.4) * 0.97;
+    return { ...a, bitrate: 1000 * ([128, 160, 192, 224, 256, 320].find(v => v >= want) || 320) };
+  }
+
+  const AUDIO_ONLY = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
   function outFormat(M, target, big) {
     const fastStart = big ? false : 'in-memory'; // for huge files the index goes to the end, otherwise everything sits in memory twice
     switch (target) {
@@ -2886,6 +3127,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       case 'mp3': return new M.Mp3OutputFormat();
       case 'wav': return new M.WavOutputFormat();
       case 'ogg': return new M.OggOutputFormat();
+      case 'flac': return new M.FlacOutputFormat();
     }
     throw new Error('Неизвестный формат');
   }
@@ -2902,11 +3144,12 @@ details.more-help[open] { display: grid; gap: 8px; }
   async function mediaJob(item, target, video, audio) {
     const M = await media();
     if (target === 'mp3') await ensureMp3();
+    if (target === 'flac' && !(await M.canEncodeAudio('flac'))) await addon('flacenc', () => window.MediabunnyFlacEncoder.registerFlacEncoder());
     const input = new M.Input({ source: new M.BlobSource(item.file), formats: M.ALL_FORMATS });
     try {
       const vt = await input.getPrimaryVideoTrack().catch(() => null);
       const at = await input.getPrimaryAudioTrack().catch(() => null);
-      if (!vt && !at) throw new Error('Не удалось прочитать файл: формат не распознан или файл повреждён.');
+      if (!vt && !at) throw codecError('Не удалось прочитать файл: формат не распознан или файл повреждён.');
       const audioOnly = AUDIO_ONLY.includes(target);
       if (!(audio && audio.discard)) await ensureDecoder(at);
       if (audioOnly && !at) throw new Error('В этом видео нет звуковой дорожки.');
@@ -2914,14 +3157,15 @@ details.more-help[open] { display: grid; gap: 8px; }
       const sinkTo = pagedTarget(M);
       const output = new M.Output({ format: outFormat(M, target, item.file.size > 600e6), target: sinkTo.target });
       const vopt = audioOnly ? { discard: true } : (typeof video === 'function' ? await video(vt) : video || {});
-      const aopt = (typeof audio === 'function' ? at && await audio(at) : audio) || {};
+      const aopt = { ...((typeof audio === 'function' ? at && await audio(at) : audio) || {}) };
+      if (at && !aopt.discard && item.kind && !aopt.sampleRate && hasFx(item)) aopt.process = soundFx(M, item);
       if (!audioOnly) fpsHint = await frameRateOf(vt);
       const conv = await M.Conversion.init({
         input, output, tracks: 'primary', showWarnings: false, ...trimOpt(item, await timeOffset(input)),
         video: vopt, audio: aopt,
       });
       const why = await explainDiscard(conv.discardedTracks, !audioOnly);
-      if (!conv.isValid || why) throw new Error(why || 'Этот файл не получается перевести в такой формат.');
+      if (!conv.isValid || why) throw why ? codecError(why) : new Error('Этот файл не получается перевести в такой формат.');
       conv.onProgress = p => setNote(item, `${Math.round(p * 100)}%`);
       activeJob = conv;
       try { await conv.execute(); }
@@ -2965,7 +3209,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     const base = baseOf(item.file.name);
     if (target === 'gif') return [{ name: `${base}.gif`, blob: await videoToGif(item) }];
     const { v, a } = await compatCodecs(target);
-    const blob = await mediaJob(item, target, AUDIO_ONLY.includes(target) ? null : vt => keepLook(item, target, vt, v), a);
+    const blob = await mediaJob(item, target, AUDIO_ONLY.includes(target) ? null : vt => keepLook(item, target, vt, v), AUDIO_ONLY.includes(target) ? at => soundRate(item, target, at, a) : a);
     return [{ name: `${base}.${target}`, blob }];
   }
   // Conversion copies the picture untouched when it can. When it has to re-encode, the bitrate follows the source:
@@ -2989,7 +3233,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new Error('В файле нет видеодорожки.');
-      if (!(await track.canDecode())) throw new Error('Браузер не умеет читать кодек этого видео. Откройте страницу в Chrome или Edge.');
+      if (!(await track.canDecode())) throw codecError('Браузер не умеет читать кодек этого видео. Откройте страницу в Chrome или Edge.');
       const tr = activeTrim(item);
       const first = await track.getFirstTimestamp();
       const off = await timeOffset(input);
@@ -3154,7 +3398,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       : { name: `${base}.txt`, blob: textBlob(txtFrom(chunks), 'text/plain') }];
   }
   async function audioConvert(item, target) {
-    const blob = await mediaJob(item, target, null, (await compatCodecs(target)).a);
+    const blob = await mediaJob(item, target, null, async at => soundRate(item, target, at, (await compatCodecs(target)).a));
     return [{ name: `${baseOf(item.file.name)}.${target}`, blob }];
   }
 
@@ -3272,7 +3516,9 @@ details.more-help[open] { display: grid; gap: 8px; }
       const t = U.transform(vp.transform, it.transform);
       const size = Math.hypot(t[2], t[3]);
       if (size < 1) continue;
-      items.push({ s: it.str, x: t[4], y: t[5], w: Math.abs(it.width) || it.str.length * size * 0.5, size, ...style(it.fontName) });
+      // bullets drawn with Word's Symbol and Wingdings fonts come as private characters that show as empty boxes
+      const str = it.str.replace(/[\uf0b7\uf0a7\uf0d8\uf0fc\uf076\uf0a8\uf06f]/g, c => ({ '\uf0a7': '▪', '\uf0fc': '✓' }[c] || '•'));
+      items.push({ s: str, x: t[4], y: t[5], w: Math.abs(it.width) || it.str.length * size * 0.5, size, ...style(it.fontName) });
     }
     // Filled-in form fields are not part of the page text, they are kept apart
     for (const a of await page.getAnnotations().catch(() => [])) {
@@ -3363,7 +3609,40 @@ details.more-help[open] { display: grid; gap: 8px; }
     return out;
   }
   // Words with positions (from a PDF's text layer or from OCR) → lines in reading order, on a page of W x H points
+  // Some programs write a line in one go and then put the commas or words of another font into its gaps. Read as is,
+  // they all land at the end of the line. Here the line is cut at the gap, so every piece stands where it is seen
+  let ruler = null;
+  function weaveItems(items) {
+    const lines = new Map(), out = [];
+    for (const it of items) { const k = Math.round(it.y); (lines.get(k) || lines.set(k, []).get(k)).push(it); }
+    ruler = ruler || document.createElement('canvas').getContext('2d');
+    for (const row of lines.values()) {
+      if (row.length < 2) { out.push(...row); continue; }
+      const inner = new Set(), hosts = row.filter(p => p.s.trim().length > 6).sort((a, b) => b.w - a.w);
+      for (const p of hosts) {
+        if (inner.has(p)) continue;
+        const ins = row.filter(q => q !== p && !inner.has(q) && q.w < p.w && Math.abs(q.y - p.y) < p.size * 0.15 && q.x > p.x + 1 && q.x + q.w < p.x + p.w - 0.5).sort((a, b) => a.x - b.x);
+        if (!ins.length) continue;
+        ruler.font = `${p.b ? 700 : 400} 100px ${/times|serif|georgia|cambria/i.test(p.f || '') ? 'serif' : 'sans-serif'}`;
+        const k = (p.w - ins.reduce((a, q) => a + q.w, 0)) / (ruler.measureText(p.s).width || 1), wd = t => ruler.measureText(t).width * k;
+        let rest = p.s, x = p.x; const parts = [];
+        for (const q of ins) {
+          let best = -1, d = Infinity;
+          for (let i = 1; i < rest.length; i++) { if (rest[i] !== ' ') continue; const e = Math.abs(x + wd(rest.slice(0, i)) - q.x); if (e < d) { d = e; best = i; } else if (e > d + 40) break; }
+          if (best < 0 || d > Math.max(p.size * 3, (q.x - x) * 0.12)) continue;
+          parts.push({ ...p, s: rest.slice(0, best), x, w: q.x - x });
+          parts.push(/^[\s.,;:!?)»”"'–—-]+$/.test(q.s) ? { ...q, b: p.b, i: p.i, f: p.f, size: p.size } : q);
+          inner.add(q); rest = rest.slice(best); x = q.x + q.w;
+        }
+        if (!parts.length) continue;
+        inner.add(p); out.push(...parts, { ...p, s: rest, x, w: p.x + p.w - x });
+      }
+      out.push(...row.filter(q => !inner.has(q)));
+    }
+    return out;
+  }
   function layoutFromItems(items, W, H) {
+    items = weaveItems(items);
     // Items on one baseline make a line
     items.sort((a, b) => a.y - b.y || a.x - b.x);
     const rows = [];
@@ -3788,6 +4067,14 @@ details.more-help[open] { display: grid; gap: 8px; }
   }
 
   // ---------- Tables ----------
+  // Objects inside objects get their own columns («адрес.город»), as in other converters
+  function unfold(o, pre = '', out = {}, depth = 0) {
+    for (const [k, v] of Object.entries(o)) {
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length && depth < 5) unfold(v, `${pre}${k}.`, out, depth + 1);
+      else out[pre + k] = Array.isArray(v) && v.length && v.every(x => x === null || typeof x !== 'object') ? v.join(', ') : flat(v);
+    }
+    return out;
+  }
   async function readWorkbook(item) {
     await need('xlsx');
     const X = window.XLSX;
@@ -3797,7 +4084,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       const toSheet = v => {
         const arr = Array.isArray(v) ? v : [v];
         if (arr.every(Array.isArray)) return X.utils.aoa_to_sheet(arr.map(r => r.map(flat)));
-        return X.utils.json_to_sheet(arr.map(r => (r && typeof r === 'object') ? Object.fromEntries(Object.entries(r).map(([k, x]) => [k, flat(x)])) : { value: flat(r) }));
+        return X.utils.json_to_sheet(arr.map(r => (r && typeof r === 'object') ? unfold(r) : { value: flat(r) }));
       };
       if (data && !Array.isArray(data) && typeof data === 'object' && Object.values(data).length && Object.values(data).every(Array.isArray)) {
         Object.entries(data).forEach(([k, v]) => X.utils.book_append_sheet(wb, toSheet(v), k.slice(0, 31) || 'Лист'));
@@ -3937,11 +4224,12 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     return doc.body.innerHTML;
   }
   // Source document → { title, html (body fragment), plain (only for .txt) }
-  async function toHtml(item) {
+  async function toHtml(item, target) {
     const base = baseOf(item.file.name);
+    if (item.kind === 'docx' && ['pdf', 'html'].includes(target)) return { title: base, html: await docxLooks(item.file, target) };
     if (item.kind === 'docx') {
       await need('mammoth');
-      const r = await window.mammoth.convertToHtml({ arrayBuffer: await item.file.arrayBuffer() }, { styleMap: ["p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h2:fresh", "p[style-name='Название'] => h1:fresh", "p[style-name='Подзаголовок'] => h2:fresh", 'u => u', 'strike => s'] });
+      const r = await window.mammoth.convertToHtml({ arrayBuffer: await item.file.arrayBuffer() }, { styleMap: DOCX_STYLES });
       return { title: base, html: await showablePics(r.value) };
     }
     const text = await readText(item.file);
@@ -3952,12 +4240,53 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     }
     return { title: base, html: `<pre style="white-space:pre-wrap;font-family:inherit;font-size:inherit">${esc(text)}</pre>`, plain: text };
   }
+  const DOCX_STYLES = ["p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h2:fresh", "p[style-name='Название'] => h1:fresh", "p[style-name='Подзаголовок'] => h2:fresh", 'u => u', 'strike => s'];
+  // Word → page: mammoth keeps the text and structure, here come back the things it drops and people notice:
+  // the size of pictures, centred and right-aligned lines, and breaks to a new page
+  async function docxLooks(file, target) {
+    await need('mammoth'); await need('jszip');
+    const buf = await file.arrayBuffer(), sizes = [];
+    try {
+      const xml = await (await window.JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+      const doc = new DOMParser().parseFromString(xml, 'text/xml');
+      for (const d of doc.getElementsByTagName('w:drawing')) {
+        if (d.closest && d.closest('Fallback')) continue;
+        const ext = [...d.getElementsByTagName('wp:extent')][0], n = d.getElementsByTagName('a:blip').length;
+        for (let i = 0; i < n; i++) sizes.push(ext && n === 1 ? [+ext.getAttribute('cx') / 9525, +ext.getAttribute('cy') / 9525] : null);
+      }
+    } catch (e) { console.warn('docx sizes', e); }
+    const mark = p => {
+      const al = p.alignment === 'center' ? 'C' : ['right', 'end'].includes(p.alignment) ? 'R' : '';
+      if (!al || p.numbering) return p;
+      const h = /^(?:heading|заголовок) ([1-6])$/i.exec(p.styleName || ''), top = /^(title|название)$/i.test(p.styleName || '') ? 1 : /^(subtitle|подзаголовок)$/i.test(p.styleName || '') ? 2 : h ? +h[1] : 0;
+      return { ...p, styleId: `fmt${al}${top}`, styleName: `fmt${al}${top}` };
+    };
+    const map = [...DOCX_STYLES];
+    for (const [al, cls] of [['C', 'ta-c'], ['R', 'ta-r']]) for (let i = 0; i <= 6; i++) map.push(`p[style-name='fmt${al}${i}'] => ${i ? 'h' + i : 'p'}.${cls}:fresh`);
+    if (target === 'pdf') map.push("br[type='page'] => hr.pb:fresh");
+    const r = await window.mammoth.convertToHtml({ arrayBuffer: buf }, { styleMap: map, transformDocument: window.mammoth.transforms.paragraph(mark) });
+    const doc = new DOMParser().parseFromString(await showablePics(r.value), 'text/html'), pics = [...doc.images];
+    // the sizes are trusted only when every picture has its own entry
+    if (pics.length === sizes.length) pics.forEach((im, i) => { const z = sizes[i]; if (z && z[0] > 0 && z[1] > 0) { im.setAttribute('width', Math.round(z[0])); im.setAttribute('height', Math.round(z[1])); } });
+    let html = doc.body.innerHTML;
+    if (target === 'html' && /class="ta-[cr]"/.test(html)) html = '<style>.ta-c{text-align:center}.ta-r{text-align:right}</style>\n' + html;
+    return html;
+  }
   function htmlToText(fragment) {
     const host = document.createElement('div');
     host.className = 'render-host';
     host.innerHTML = sanitize(fragment).body.innerHTML;
+    // plain text has no bullets of its own, and a table needs an empty line around it
+    host.querySelectorAll('li').forEach(li => {
+      const ol = li.parentElement && li.parentElement.tagName === 'OL', deep = '  '.repeat(Math.max(0, [...function* () { for (let e = li.parentElement; e; e = e.parentElement) if (/^[OU]L$/.test(e.tagName)) yield e; }()].length - 1));
+      const mark = ol ? `${(+li.parentElement.getAttribute('start') || 1) + [...li.parentElement.children].filter(x => x.tagName === 'LI').indexOf(li)}. ` : '• ';
+      const at = li.firstElementChild && li.firstElementChild.tagName === 'P' && !(li.firstChild.nodeType === 3 && li.firstChild.data.trim()) ? li.firstElementChild : li;
+      at.prepend(deep.replace(/ /g, '\u00a0') + mark);
+    });
+    host.querySelectorAll('td > p, th > p, li > p').forEach(p => { const w = document.createElement('span'); w.append(...p.childNodes); if (p.nextElementSibling && p.nextElementSibling.tagName === 'P') w.append(' '); p.replaceWith(w); });
+    host.querySelectorAll('table, pre').forEach(t => { for (const w of ['before', 'after']) { const p = document.createElement('p'); p.textContent = '\u200b'; t[w](p); } });
     document.body.appendChild(host);
-    const t = host.innerText.replace(/\n{3,}/g, '\n\n').trim();
+    const t = host.innerText.replace(/\u200b/g, '').replace(/^\u00a0+/gm, x => ' '.repeat(x.length)).replace(/\n{3,}/g, '\n\n').trim();
     host.remove();
     return t + '\n';
   }
@@ -4087,10 +4416,13 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       }
       // 2. Page breaks: after a line, a row or a picture, never through them
       const total = Math.ceil(host.scrollHeight), cuts = [...new Set(ends.map(Math.ceil))].filter(v => v > 0).sort((x, y) => x - y), pages = [];
+      const forced = [...host.querySelectorAll('hr.pb')].map(h => Math.ceil(box(h.getBoundingClientRect()).y)).sort((x, y) => x - y);
       const whole = [...host.querySelectorAll('h1,h2,h3,h4')].map(h => box(h.getBoundingClientRect())); // a heading doesn't stay alone at the bottom
       for (let a = 0; a < total;) {
         let b = Math.min(total, a + CH);
-        if (b < total) {
+        const must = forced.find(v => v > a + 8 && v <= b && v < total - 8);
+        if (must) b = must;
+        else if (b < total) {
           let ok = cuts.filter(v => v > a + CH * 0.4 && v <= a + CH);
           const kept = ok.filter(v => !whole.some(h => v >= h.y + h.h - 2 && v < h.y + h.h + 30));
           if (kept.length) ok = kept;
@@ -4354,12 +4686,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
   async function convertDoc(item, target) {
     const base = baseOf(item.file.name);
-    if (item.kind === 'docx' && target === 'txt') {
-      await need('mammoth');
-      const r = await window.mammoth.extractRawText({ arrayBuffer: await item.file.arrayBuffer() });
-      return [{ name: `${base}.txt`, blob: textBlob(r.value.replace(/\n{3,}/g, '\n\n').trim() + '\n', 'text/plain') }];
-    }
-    const { title, html, plain } = await toHtml(item);
+    const { title, html, plain } = await toHtml(item, target);
     if (target === 'html') return [{ name: `${base}.html`, blob: textBlob(htmlDoc(title, html), 'text/html') }];
     if (target === 'md') return [{ name: `${base}.md`, blob: textBlob(await htmlToMd(html), 'text/markdown') }];
     if (target === 'txt') return [{ name: `${base}.txt`, blob: textBlob(htmlToText(html), 'text/plain') }];
@@ -4566,6 +4893,17 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       const s = soft[i], band = Math.min(1, Math.max(0, 1 - Math.abs(s - 0.5) * 2.5));
       const t = Math.min(1, Math.max(0, (s * (1 - band) + fine[i] * band - 0.1) / 0.8));
       fine[i] = t * t * (3 - 2 * t);
+    }
+    // Dark glass, shiny and one-colour parts inside an object used to come out half see-through. If the network is
+    // at least half sure and there is no background close by, it's the inside of the object, so it is made solid
+    await tick();
+    const none = new Float32Array(P);
+    for (let i = 0; i < P; i++) none[i] = fine[i] < 0.12 ? 1 : 0;
+    const r = Math.max(6, Math.round(Math.max(W, H) / 70)), close = boxMean(none, W, H, r);
+    for (let i = 0; i < P; i++) {
+      if (fine[i] >= 0.98 || soft[i] < 0.35) continue;
+      const deep = Math.min(1, Math.max(0, 1 - close[i] * 6)), sure = Math.min(1, (soft[i] - 0.35) / 0.2);
+      fine[i] = Math.max(fine[i], deep * sure);
     }
     return fine;
   }
@@ -5195,7 +5533,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; continue; }
       it.status = 'working'; it.note = ''; renderQueue(); await tick();
       try {
-        const outs = opts.xtool === 'frames' ? await raceStop(framesJob(it)) : [await raceStop(faviconJob(it))];
+        const outs = opts.xtool === 'frames' ? await raceStop(withDecoder(it, framesJob)) : [await raceStop(faviconJob(it))];
         outs.forEach(o => addResult(o, undefined, true)); renderResults();
         it.status = 'done'; it.note = opts.xtool === 'frames' ? `${opts.frN} кадров` : '9 файлов в ZIP';
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
@@ -5245,7 +5583,8 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   async function imagePage(out, it) {
     const put = img => {
       // 96 px per inch, so the photo keeps its natural size on the page
-      const w = img.width * 0.75, h = img.height * 0.75;
+      // but no larger than A4: next to ordinary pages a phone photo came out as a poster. The pixels stay all
+      const k = Math.min(0.75, 842 / Math.max(img.width, img.height)), w = img.width * k, h = img.height * k;
       out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
     };
     // A JPG or PNG goes in untouched, unless the phone saved the photo lying on its side with a note to turn it: PDF ignores that note
@@ -5705,6 +6044,16 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       renderQueue();
     }
   }
+  // Which pages go to which file when a PDF is split into parts
+  function splitParts(n) {
+    if (opts.splitBy === 'every') {
+      const size = Math.max(1, opts.splitN), all = parsePages('', n);
+      return Array.from({ length: Math.ceil(n / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
+    }
+    const list = opts.ptPages.split(/[,;]+/).map(x => x.trim().replace(/\s*([-–—])\s*/g, '$1')).filter(Boolean);
+    if (!list.length) throw new Error('Впишите, как разделить. Например: 1-3, 4-10');
+    return list.map(x => { try { return parsePages(x, n); } catch (e) { throw /выбранных/.test(e.message) ? new Error(`В PDF ${n} стр., а страниц «${x}» в нём нет.`) : e; } });
+  }
   async function runPdfTools(todo) {
     if (opts.ptool === 'pages') return runPages(todo);
     if (opts.ptool === 'stamp') return runStamp(todo);
@@ -5740,7 +6089,8 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       try {
         const src = await raceStop(loadPdfLib(it.file));
         const n = src.getPageCount(), base = baseOf(it.file.name);
-        const picked = (opts.ptool === 'rotate' && !opts.ptPages.trim()) ? null : parsePages(opts.ptPages, n);
+        const parts = opts.ptool === 'split' && opts.splitBy !== 'each' ? splitParts(n) : null;
+        const picked = parts || (opts.ptool === 'rotate' && !opts.ptPages.trim()) ? null : parsePages(opts.ptPages, n);
         if (opts.ptool === 'rotate') {
           const set = picked ? new Set(picked) : null;
           src.getPages().forEach((p, i) => { if (!set || set.has(i + 1)) p.setRotation(L.degrees((p.getRotation().angle + opts.prot) % 360)); });
@@ -5753,7 +6103,15 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           it.note = `${picked.length} стр.`;
         } else {
           const outs = [], pad = String(n).length;
-          for (const [k, p] of picked.entries()) {
+          for (const [k, part] of (parts || []).entries()) {
+            if (stopRequested) throw new Stopped();
+            setNote(it, `часть ${k + 1} из ${parts.length}`);
+            const one = await L.PDFDocument.create();
+            (await one.copyPages(src, part.map(p => p - 1))).forEach(p => one.addPage(p));
+            outs.push({ name: `${base}${WORD('-стр')}${part[0]}${part.length > 1 ? '-' + part[part.length - 1] : ''}.pdf`, blob: await pdfBlob(one) });
+            await tick();
+          }
+          for (const [k, p] of (picked || []).entries()) {
             if (stopRequested) throw new Stopped();
             setNote(it, `страница ${k + 1} из ${picked.length}`);
             const one = await L.PDFDocument.create();
@@ -6218,31 +6576,31 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const dur = it.dur ? (tr ? (tr.end == null ? it.dur : tr.end) - tr.start : it.dur) : 0;
     let est;
     if (it.kind === 'image') {
-      est = it.file.size * EST_IMG[opts.level] * (plan.out === 'webp' ? 0.75 : 1);
+      est = srcSize(it) * EST_IMG[opts.level] * (plan.out === 'webp' ? 0.75 : 1);
       if (opts.targetKb) est = Math.min(est, opts.targetKb * 1024);
     } else if (it.kind === 'audio') {
       if (!dur) return null;
       est = dur * L.kbps * 125;
     } else {
-      if (opts.vlimit) return Math.min(it.file.size, opts.vlimit * 1024 * 1024 * 0.95); // this mode fills the limit, whatever the clip
+      if (opts.vlimit) return Math.min(srcSize(it), opts.vlimit * 1024 * 1024 * 0.95); // this mode fills the limit, whatever the clip
       if (!dur) return null;
       let w = it.vw, h = it.vh;
       const audio = opts.mute ? 0 : Math.min(128000, L.kbps * 1000);
-      if (!w || !h) est = it.file.size * L.share * dur / it.dur;
+      if (!w || !h) est = srcSize(it) * L.share * dur / it.dur;
       else {
         const cap = opts.vres === 'auto' ? L.vsizes[0] : +opts.vres, short = Math.min(w, h);
         if (cap && short > cap) { w *= cap / short; h *= cap / short; }
-        const rate = Math.max(150000, Math.min(L.bpp * w * h * 30 * (opts.vcodec === 'new' ? 0.55 : 1), it.file.size * 8 / it.dur * L.share));
+        const rate = Math.max(150000, Math.min(L.bpp * w * h * 30 * (opts.vcodec === 'new' ? 0.55 : 1), srcSize(it) * 8 / it.dur * L.share));
         est = (rate + audio) * dur / 8;
       }
     }
-    return Math.min(est, it.file.size);
+    return Math.min(est, srcSize(it));
   }
   function updateEstimate() {
     const el = $('estimate');
     let before = 0, after = 0;
     if (opts.mode === 'compress' && !busy) {
-      for (const it of items) { const e = estimateOne(it); if (e != null) { before += it.file.size; after += e; } }
+      for (const it of items) { const e = estimateOne(it); if (e != null) { before += srcSize(it); after += e; } }
     }
     if (!before) { el.hidden = true; return; }
     const pct = Math.round((1 - after / before) * 100);
@@ -6695,11 +7053,11 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   // ---------- Run ----------
   async function convertOne(item) {
     const t = item.target;
-    if (item.link && t === normExt(item.ext) && !activeTrim(item)) return [{ name: `${baseOf(item.file.name)}.${t}`, blob: item.file }];
+    if (item.link && t === normExt(item.ext) && !activeTrim(item) && !hasFx(item)) return [{ name: `${baseOf(item.file.name)}.${t}`, blob: item.file }];
     switch (item.kind) {
       case 'image': return t === 'pdf' ? [await imagesToPdf([item], `${baseOf(item.file.name)}.pdf`)] : (t === 'txt' || t === 'docx') ? imageOcr(item, t) : imageConvert(item, t);
-      case 'video': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : videoConvert(item, t);
-      case 'audio': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : audioConvert(item, t);
+      case 'video': return withDecoder(item, it => (t === 'txt' || t === 'srt') ? transcribe(it, t) : videoConvert(it, t), AUDIO_ONLY.includes(t) || t === 'txt' || t === 'srt');
+      case 'audio': return withDecoder(item, it => (t === 'txt' || t === 'srt') ? transcribe(it, t) : audioConvert(it, t));
       case 'pdf': return t === 'txt' ? pdfToText(item) : t === 'docx' ? pdfToDocx(item) : pdfToImages(item, t);
       case 'sheet': case 'json': return convertSheet(item, t);
       default: return convertDoc(item, t);
@@ -6736,7 +7094,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     stopWaiters.forEach(rej => rej(new Stopped())); stopWaiters.clear();
     if (activeJob) activeJob.cancel().catch(() => {});
     ocrAbort(); // recognition can't be interrupted, so the worker is closed and started again next time
-    asrStop();
+    asrStop(); ffStop();
   });
 
   async function runConvert(todo) {
@@ -6786,14 +7144,14 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; continue; }
       const t = activeTrim(it);
       if (!t && it.waveState === 'none' && !it.dur) { it.status = 'error'; it.note = 'Не удалось прочитать файл: он повреждён или браузер не знает этот формат.'; continue; }
-      if (!t) { it.status = 'skip'; it.note = 'Сначала выберите участок: потяните края на волне или впишите время.'; continue; }
+      if (!t && !hasFx(it)) { it.status = 'skip'; it.note = 'Сначала выберите участок: потяните края на волне или впишите время.'; continue; }
       it.status = 'working'; it.note = ''; renderQueue();
       await tick();
       try {
         const raw = await raceStop(convertOne(it));
-        raw.forEach(o => addResult({ name: o.name.replace(/(\.[^.]+)$/, ` ${WORD('(обрезка)')}$1`), blob: o.blob }, undefined, true));
+        raw.forEach(o => addResult({ name: o.name.replace(/(\.[^.]+)$/, ` ${t ? WORD('(обрезка)') : '(звук)'}$1`), blob: o.blob }, undefined, true));
         renderResults();
-        it.status = 'done'; it.note = `Осталось ${fmtT((t.end == null ? it.dur : t.end) - t.start)}`; withCut(it);
+        it.status = 'done'; it.note = t ? `осталось ${fmtT((t.end == null ? it.dur : t.end) - t.start)}` : 'звук изменён'; withCut(it);
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
       renderQueue();
     }
@@ -6807,22 +7165,22 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       await tick();
       try {
         const out = await raceStop(it.kind === 'pdf' ? compressPdf(it) : it.kind === 'image' ? (plan.out === 'mp4' ? animToVideo(it, it.ext === 'webp' ? 'image/webp' : 'image/gif') : compressImage(it, plan.out))
-          : it.kind === 'video' ? compressVideo(it, plan.out)
-          : compressAudio(it));
-        const pct = Math.round((1 - out.blob.size / it.file.size) * 100);
+          : it.kind === 'video' ? withDecoder(it, x => compressVideo(x, plan.out))
+          : withDecoder(it, compressAudio));
+        const was = srcSize(it), pct = Math.round((1 - out.blob.size / was) * 100);
         if (out.fits && !out.over) { it.status = 'skip'; it.note = `Уже меньше ${opts.vlimit} МБ, сжимать не нужно`; renderQueue(); return; }
-        if (it.kind !== 'pdf' && (out.lean || out.blob.size >= it.file.size * 0.98)) {
+        if (it.kind !== 'pdf' && (out.lean && !it.orig || out.blob.size >= was * 0.98)) {
           const own = normExt(it.ext) === plan.out;
           it.status = 'skip';
           it.note = it.kind === 'video' ? `Уже сжато экономно: меньше станет только с заметной потерей качества. ${opts.level !== 'strong' ? 'Можно выбрать «Сильно»' : 'Можно выбрать 480p'}${opts.vcodec === 'new' ? '' : ' или кодек AV1'}.`
             : it.kind === 'audio' ? `Уже легче, чем MP3 ${LEVELS[opts.level].kbps} кбит/с, пережимать нет смысла.`
             : own ? `Файл уже сжат, сильнее не получается.${opts.level === 'strong' ? '' : ' Попробуйте силу «Сильно».'}` : `Файл уже сжат: в ${LABEL[plan.out]} он станет только больше.`;
-        } else if (out.blob.size >= it.file.size * 0.98 && normExt(it.ext) === plan.out) {
+        } else if (out.blob.size >= was * 0.98 && normExt(it.ext) === plan.out) {
           it.status = 'skip';
           it.note = it.kind === 'pdf' ? (out.pics ? 'Картинки в PDF уже сжаты, сильнее не получается. Попробуйте силу «Сильно».' : 'В PDF почти нет картинок: текст и так весит мало, сжимать нечего.') : 'Файл уже сжат, сильнее не получается. Попробуйте силу «Сильно».';
         } else {
           if (it.kind === 'image' && plan.out !== 'mp4') out.src = it.file;
-          addResult(out, it.file.size);
+          addResult(out, was);
           it.status = 'done'; it.note = pct > 0 ? `−${pct}%` : fmtSize(out.blob.size);
           if (opts.targetKb && (it.kind === 'image' || it.kind === 'pdf') && out.blob.size > opts.targetKb * 1024) it.note += `, в ${opts.targetKb} КБ не влезло`;
           if (it.kind === 'video' && out.res) it.note += `, ${out.res}p`;
