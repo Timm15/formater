@@ -261,7 +261,9 @@ body:has(.picker:not([hidden])) { overflow: hidden; }
 .sg-layer { position: absolute; inset: 0; }
 .mark { position: absolute; outline: 1px dashed transparent; touch-action: none; user-select: none; }
 .mark:hover, .mark.on { outline-color: #2448d8; }
-.mark.img { cursor: move; }
+.mark.img, .mark.box { cursor: move; }
+.mark.box { background: #000; }
+.sg-layer.hiding { cursor: crosshair; }
 .mark.img img { display: block; width: 100%; height: 100%; pointer-events: none; }
 .mark .txt { font-family: Arial, Helvetica, sans-serif; line-height: 1.25; white-space: pre; color: #111; outline: none; cursor: text; min-width: 1ch; padding: 0; user-select: text; }
 .mark .mv, .mark .rs, .mark .del { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #2448d8; color: #fff; display: none; place-items: center; font-size: 13px; line-height: 1; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .35); touch-action: none; padding: 0; }
@@ -609,6 +611,14 @@ details.more-help[open] { display: grid; gap: 8px; }
               <button type="button" data-v="letter" aria-pressed="false">Letter</button>
             </div>
           </div>
+          <div class="field">
+            <span id="pmargin-label">Поля на листе A4 и Letter</span>
+            <div class="seg words" role="group" aria-labelledby="pmargin-label" id="pmargin">
+              <button type="button" data-v="0" aria-pressed="false">Нет</button>
+              <button type="button" data-v="28" aria-pressed="true">Обычные</button>
+              <button type="button" data-v="57" aria-pressed="false">Большие</button>
+            </div>
+          </div>
           <label class="check" id="merge-row"><input type="checkbox" id="merge" checked> Собрать все картинки в один PDF</label>
         </div>
         <div class="set" data-cats="pdf">
@@ -617,6 +627,7 @@ details.more-help[open] { display: grid; gap: 8px; }
             <label for="pdf-pages">Какие страницы</label>
             <input type="text" id="pdf-pages" placeholder="все, или например 1-5, 8, 11-" autocomplete="off" spellcheck="false">
           </div>
+          <label class="check" data-cats="pdf:xlsx"><input type="checkbox" id="xlone"> Все страницы на одном листе Excel</label>
           <label class="check" data-cats="pdf:png,jpg"><input type="checkbox" id="pdf-join"> Склеить страницы в одну длинную картинку</label>
           <div class="field" data-cats="pdf:png,jpg">
             <span id="dpi-label">Чёткость картинок</span>
@@ -648,9 +659,9 @@ details.more-help[open] { display: grid; gap: 8px; }
           <p class="hint">Whisper от OpenAI прямо в браузере. Модель скачивается один раз: «Быстрее» около 100 МБ, «Точнее» около 270 МБ. Час записи расшифровывается от 20 минут до часа, в зависимости от компьютера.</p>
           <p class="hint">TXT — сплошной текст с абзацами по паузам, SRT — субтитры со временем для видеоплеера и YouTube.</p>
         </div>
-        <div class="set" data-cats="pdf:txt,docx image:txt,docx">
+        <div class="set" data-cats="pdf:txt,docx,xlsx image:txt,docx,xlsx">
           <h3>Распознавание текста</h3>
-          <label class="check" data-cats="pdf:txt,docx"><input type="checkbox" id="ocr" checked> Распознавать сканы: страницы без текста прочитаются как текст</label>
+          <label class="check" data-cats="pdf:txt,docx,xlsx"><input type="checkbox" id="ocr" checked> Распознавать сканы: страницы без текста прочитаются как текст</label>
           <p class="hint">Русский и английский. Один раз скачивается около 6 МБ, страница читается 5–20 секунд. Ошибки бывают, особенно в цифрах, поэтому проверяйте результат.</p>
         </div>
         <div class="set" data-cats="pdf:png,jpg table:csv">
@@ -724,7 +735,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         </div>
         <div class="set" data-cats="doc:pdf table:pdf">
           <h3>Документы в PDF</h3>
-          <p class="hint">Страницы A4 сохраняются как изображения: вёрстка и кириллица точно как на экране, но текст в PDF не выделяется.</p>
+          <p class="hint">Страницы A4 с настоящим текстом: его можно выделять, искать и копировать, русские буквы на месте.</p>
         </div>
       </div>
 
@@ -830,12 +841,48 @@ details.more-help[open] { display: grid; gap: 8px; }
               <button type="button" data-v="pages" aria-pressed="false">Страницы</button>
               <button type="button" data-v="sign" aria-pressed="false">Подписать</button>
               <button type="button" data-v="stamp" aria-pressed="false">Водяной знак и номера</button>
+              <button type="button" data-v="redact" aria-pressed="false">Закрасить</button>
+              <button type="button" data-v="ocr" aria-pressed="false">Скан с текстом</button>
+              <button type="button" data-v="crop" aria-pressed="false">Убрать поля</button>
+            </div>
+          </div>
+          <div class="field" id="split-field" hidden>
+            <span id="split-label">Как разделить</span>
+            <div class="seg words" role="group" aria-labelledby="split-label" id="splitby">
+              <button type="button" data-v="one" aria-pressed="true">По одной</button>
+              <button type="button" data-v="every" aria-pressed="false">По несколько</button>
+              <button type="button" data-v="range" aria-pressed="false">Свои части</button>
+            </div>
+          </div>
+          <div class="field" id="splitn-field" hidden>
+            <label for="splitn">Страниц в каждой части</label>
+            <input type="number" id="splitn" min="1" max="5000" step="1" value="2" inputmode="numeric">
+          </div>
+          <div class="field" id="crop-field" hidden>
+            <span id="croppad-label">Оставить по краям</span>
+            <div class="seg words" role="group" aria-labelledby="croppad-label" id="croppad">
+              <button type="button" data-v="0" aria-pressed="false">Ничего</button>
+              <button type="button" data-v="5" aria-pressed="true">5 мм</button>
+              <button type="button" data-v="10" aria-pressed="false">10 мм</button>
             </div>
           </div>
           <div id="stamp-set" hidden>
             <div class="field">
-              <label for="wm-text">Водяной знак</label>
+              <span id="wm-kind-label">Водяной знак</span>
+              <div class="seg words" role="group" aria-labelledby="wm-kind-label" id="wm-kind">
+                <button type="button" data-v="text" aria-pressed="true">Текст</button>
+                <button type="button" data-v="logo" aria-pressed="false">Логотип</button>
+              </div>
+            </div>
+            <div class="field" id="wm-text-row">
+              <label for="wm-text">Текст знака</label>
               <input type="text" id="wm-text" placeholder="например КОПИЯ или ваше имя" autocomplete="off">
+              <div class="field-row"><label for="wm-color">Цвет</label><input type="color" id="wm-color" value="#7a7a7a"></div>
+            </div>
+            <div class="field" id="wm-logo-row" hidden>
+              <label class="btn small" for="wm-logo" style="cursor:pointer;justify-self:start">Выбрать логотип</label>
+              <input type="file" id="wm-logo" accept="image/*" hidden>
+              <span class="hint" id="wm-logo-name">Лучше PNG с прозрачным фоном</span>
             </div>
             <div class="field">
               <span id="wm-mode-label">Как разместить</span>
@@ -851,14 +898,21 @@ details.more-help[open] { display: grid; gap: 8px; }
             </div>
             <label class="check"><input type="checkbox" id="pnum"> Пронумеровать страницы PDF</label>
             <div class="field" id="pnum-opts">
-              <div class="seg words" role="group" aria-label="Где номер" id="pnum-pos">
-                <button type="button" data-v="bc" aria-pressed="true">Снизу по центру</button>
-                <button type="button" data-v="br" aria-pressed="false">Снизу справа</button>
+              <label for="pnum-pos">Где номер</label>
+              <select id="pnum-pos">
+                <option value="bc">Снизу по центру</option><option value="br">Снизу справа</option><option value="bl">Снизу слева</option>
+                <option value="tc">Сверху по центру</option><option value="tr">Сверху справа</option><option value="tl">Сверху слева</option>
+              </select>
+              <div class="seg words" role="group" aria-label="Размер номера" id="pnum-size">
+                <button type="button" data-v="9" aria-pressed="false">Мелкий</button><button type="button" data-v="11" aria-pressed="true">Обычный</button><button type="button" data-v="15" aria-pressed="false">Крупный</button>
               </div>
               <div class="seg words" role="group" aria-label="Вид номера" id="pnum-fmt">
                 <button type="button" data-v="n" aria-pressed="true">3</button>
                 <button type="button" data-v="nof" aria-pressed="false">3 / 12</button>
               </div>
+              <label for="pnum-from">Первый номер</label>
+              <input type="number" id="pnum-from" min="0" max="9999" step="1" value="1" inputmode="numeric">
+              <label class="check"><input type="checkbox" id="pnum-skip"> Не ставить на первой странице</label>
             </div>
             <p class="hint">Подходит и для фото: знак ляжет на картинку, формат останется тем же.</p>
           </div>
@@ -1168,6 +1222,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         <button class="btn small" id="sg-add-sig" type="button">✍ Подпись</button>
         <button class="btn small" id="sg-add-text" type="button">Т Текст</button>
         <button class="btn small" id="sg-add-date" type="button">Дата</button>
+        <button class="btn small" id="sg-add-box" type="button" hidden>■ Добавить полосу</button>
         <span class="sg-nav"><button class="icon-btn" id="sg-prev" type="button" aria-label="Предыдущая страница">‹</button><span id="sg-pg"></span><button class="icon-btn" id="sg-next" type="button" aria-label="Следующая страница">›</button></span>
         <button class="btn primary" id="sg-done" type="button">Готово</button>
       </div>
@@ -1405,10 +1460,10 @@ details.more-help[open] { display: grid; gap: 8px; }
   function targetsFor(ext, kind, keepOwn = false, frames = 1) {
     const e = normExt(ext);
     const list = {
-      image: ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'txt'],
+      image: ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'xlsx', 'txt'],
       video: ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
       audio: ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
-      pdf: ['docx', 'png', 'jpg', 'txt'],
+      pdf: ['docx', 'xlsx', 'png', 'jpg', 'txt'],
       sheet: ['xlsx', 'ods', 'csv', 'json', 'html', 'md', 'pdf'],
       json: ['xlsx', 'csv', 'html', 'md', 'pdf'],
       md: ['docx', 'html', 'pdf', 'txt'],
@@ -1489,7 +1544,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   let pixelNote = false;
 
   // ---------- Settings ----------
-  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', bgcrop: 'none', bgshadow: false, bgv: 0, tmode: 'keep', fadeIn: 0, fadeOut: 0, vol: 100, norm: false, speed: 1, vrot: 0, vflip: false, vcrop: 'none', jfmt: 'mp3', jfade: 0, cvh: 0, cvfps: 0, cvmute: false, abr: 0, mono: false, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
+  const opts = { mode: 'convert', quality: 0.9, maxSide: 0, bg: '#ffffff', page: 'fit', merge: true, dpi: 150, sep: ';', gifw: 480, giff: 12, level: 'medium', cfmt: 'same', targetKb: 0, cmax: 0, vres: 'auto', mute: false, pdfPages: '', pdfJoin: false, pack: 'auto', bgq: 'hq', bgm: 'ai', bgcm: 'auto', bgc: '#ffffff', bgtol: 25, bgarea: 'edge', bgsoft: true, bbMode: 'erase', bgnew: 'none', bgfill: '#ffffff', bgblur: 60, ptool: 'merge', prot: 90, ptPages: '', mwhat: 'all', ocr: true, wmText: '', wmMode: 'diag', wmOpacity: 25, pnum: false, pnumPos: 'bc', pnumFmt: 'n', vlimit: 0, vcodec: 'avc', bgcrop: 'none', bgshadow: false, bgv: 0, tmode: 'keep', fadeIn: 0, fadeOut: 0, vol: 100, norm: false, speed: 1, vrot: 0, vflip: false, vcrop: 'none', jfmt: 'mp3', jfade: 0, splitBy: 'one', splitN: 2, cropPad: 5, wmKind: 'text', wmColor: '', pnumFrom: 1, pnumSkip: false, pnumSize: 11, xlOne: false, pmargin: 28, cvh: 0, cvfps: 0, cvmute: false, abr: 0, mono: false, upx: 2, upfmt: 'same', xtool: 'frames', frN: 12, frOut: 'sheet', clLay: 'v', clGap: 0, clBg: '#ffffff', fvBg: '#ffffff', asrModel: 'base', asrLang: 'russian' };
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('formater-opts') || 'null'); } catch { return null; } },
     set(v) { try { localStorage.setItem('formater-opts', JSON.stringify(v)); } catch {} },
@@ -1562,9 +1617,19 @@ details.more-help[open] { display: grid; gap: 8px; }
   bindSeg('ptool', 'ptool', String, () => { ptoolUi(); setGoLabel(); resetDone(); renderQueue(); });
   bindSeg('prot', 'prot', Number);
   bindSeg('wm-mode', 'wmMode', String);
-  bindSeg('pnum-pos', 'pnumPos', String);
+  bindSeg('splitby', 'splitBy', String, () => { ptoolUi(); resetDone(); renderQueue(); }); bindSeg('croppad', 'cropPad', Number, resetDone); bindSeg('pnum-size', 'pnumSize', Number, resetDone); bindSeg('wm-kind', 'wmKind', String, () => { wmUi(); resetDone(); });
+  bindCheck('xlone', 'xlOne', () => { if (opts.mode === 'convert') { resetDone(); renderQueue(); } }); bindCheck('pnum-skip', 'pnumSkip', resetDone);
+  $('pnum-pos').addEventListener('change', e => { opts.pnumPos = e.target.value; store.set(opts); resetDone(); });
+  $('pnum-from').addEventListener('input', e => { const v = parseInt(e.target.value, 10); opts.pnumFrom = v >= 0 ? v : 1; store.set(opts); });
+  $('splitn').addEventListener('input', e => { opts.splitN = Math.max(1, parseInt(e.target.value, 10) || 1); store.set(opts); });
+  $('wm-color').addEventListener('input', e => { opts.wmColor = e.target.value; store.set(opts); });
+  let wmLogo = null; // the logo lives only until the page is closed
+  $('wm-logo').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const d = await decodeImage(f, extOf(f.name)); wmLogo = drawImage(d, false, 1600); d.done(); $('wm-logo-name').textContent = f.name; resetDone(); renderQueue(); } catch { toast('Не удалось открыть картинку логотипа.'); }
+  });
   bindSeg('pnum-fmt', 'pnumFmt', String);
-  const wmUi = () => { $('wm-text').value = opts.wmText; $('wm-op').value = opts.wmOpacity; $('wm-op-out').textContent = opts.wmOpacity + '%'; $('pnum').checked = opts.pnum; $('pnum-opts').hidden = !opts.pnum; };
+  const wmUi = () => { $('wm-text-row').hidden = opts.wmKind === 'logo'; $('wm-logo-row').hidden = opts.wmKind !== 'logo'; $('wm-color').value = opts.wmColor || '#7a7a7a'; $('pnum-pos').value = opts.pnumPos; $('pnum-from').value = opts.pnumFrom; $('splitn').value = opts.splitN; $('wm-text').value = opts.wmText; $('wm-op').value = opts.wmOpacity; $('wm-op-out').textContent = opts.wmOpacity + '%'; $('pnum').checked = opts.pnum; $('pnum-opts').hidden = !opts.pnum; };
   $('wm-text').addEventListener('input', e => { opts.wmText = e.target.value; store.set(opts); });
   $('wm-op').addEventListener('input', e => { opts.wmOpacity = +e.target.value; $('wm-op-out').textContent = e.target.value + '%'; store.set(opts); });
   $('pnum').addEventListener('change', e => { opts.pnum = e.target.checked; $('pnum-opts').hidden = !opts.pnum; store.set(opts); });
@@ -1573,19 +1638,24 @@ details.more-help[open] { display: grid; gap: 8px; }
   $('pt-pages').addEventListener('input', e => { opts.ptPages = e.target.value; store.set(opts); });
   const PT_HINT = {
     merge: 'Все PDF и картинки из очереди склеятся в один PDF в том порядке, в каком стоят в списке. Порядок меняйте стрелками у файлов.',
-    split: 'Каждая страница станет отдельным PDF. Если страниц больше 10, они упакуются в один ZIP. Можно указать только нужные страницы.',
+    split: '«По одной»: каждая страница станет отдельным PDF. «Свои части»: каждая часть через запятую станет отдельным файлом. Если файлов больше 10, они упакуются в ZIP.',
     extract: 'Из каждого PDF сохранятся только указанные страницы, в одном новом файле. Так же можно и удалить лишние: впишите всё, кроме них.',
     rotate: 'Повернутся все страницы или только указанные. Удобно для сканов, которые легли боком.',
     protect: 'PDF откроется только с паролем. Шифрование AES-256, как у Adobe Acrobat: пароль не подобрать, поэтому не забудьте его.',
     unlock: 'Сохранится копия без пароля и без запретов на печать и копирование. Нужно знать пароль; запреты без пароля на открытие снимаются и так.',
     pages: 'Нажмите «Страницы» у файла: все страницы видны миниатюрами, их можно перетащить в нужном порядке, повернуть или убрать.',
     sign: 'Нажмите «Разместить» у файла: на странице можно расписаться, вписать текст и дату и перетащить их на место. Потом нажмите «Сохранить».',
+    redact: 'Нажмите «Закрасить» у файла и обведите имена, номера, суммы. Такая страница станет картинкой, поэтому текст под чёрным нельзя выделить или достать.',
+    ocr: 'Поверх скана ляжет невидимый текст: его можно искать, выделять и копировать, а вид страницы не изменится. Русский и английский, 5–20 секунд на страницу. Фото документа тоже можно.',
+    crop: 'Пустые поля вокруг текста уберутся сами. Удобно, чтобы читать с телефона или распечатать крупнее.',
     stamp: 'На каждую страницу ляжет водяной знак и, если нужно, номер. Фото тоже можно: знак ляжет поверх картинки.',
   };
   function ptoolUi() {
     $('pt-hint').textContent = PT_HINT[opts.ptool] || '';
     $('prot-field').hidden = opts.ptool !== 'rotate';
-    $('pt-pages-field').hidden = ['merge', 'protect', 'unlock', 'sign', 'pages'].includes(opts.ptool);
+    $('pt-pages-field').hidden = ['merge', 'protect', 'unlock', 'sign', 'pages', 'redact'].includes(opts.ptool) || (opts.ptool === 'split' && opts.splitBy === 'every');
+    $('split-field').hidden = opts.ptool !== 'split'; $('splitn-field').hidden = opts.ptool !== 'split' || opts.splitBy !== 'every'; $('crop-field').hidden = opts.ptool !== 'crop';
+    $('pt-pages').placeholder = opts.ptool === 'split' && opts.splitBy === 'range' ? 'например 1-3, 4-10, 11-' : ['extract'].includes(opts.ptool) ? 'например 1-3, 7, 10-' : 'все, или например 1-3, 7, 10-';
     if ($('stamp-set')) $('stamp-set').hidden = opts.ptool !== 'stamp';
     $('pw-field').hidden = !['protect', 'unlock'].includes(opts.ptool);
     $('pw-label').textContent = opts.ptool === 'protect' ? 'Новый пароль' : 'Пароль от PDF';
@@ -1648,6 +1718,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   $('vol').addEventListener('input', e => { opts.vol = +e.target.value; volUi(); store.set(opts); }); $('vol').addEventListener('change', trimRedo);
   const convRedo = () => { if (opts.mode === 'convert') { resetDone(); renderQueue(); } };
   bindSeg('cvh', 'cvh', Number, convRedo); bindSeg('cvfps', 'cvfps', Number, convRedo); bindSeg('abr', 'abr', Number, convRedo); bindCheck('cvmute', 'cvmute', convRedo); bindCheck('mono', 'mono', convRedo);
+  bindSeg('pmargin', 'pmargin', Number, convRedo);
   bindSeg('jfmt', 'jfmt', String); bindSeg('jfade', 'jfade', Number);
   bindSeg('bgcrop', 'bgcrop', String, () => bgRedo());
   bindCheck('bgshadow', 'bgshadow', () => bgRedo());
@@ -1718,7 +1789,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   levelHints();
 
   // ---------- Mode ----------
-  const PT_GO = { merge: 'Объединить', split: 'Разделить', extract: 'Выбрать страницы', rotate: 'Повернуть', protect: 'Поставить пароль', unlock: 'Снять пароль', sign: 'Сохранить', stamp: 'Добавить', pages: 'Сохранить' };
+  const PT_GO = { redact: 'Закрасить', ocr: 'Распознать', crop: 'Убрать поля', merge: 'Объединить', split: 'Разделить', extract: 'Выбрать страницы', rotate: 'Повернуть', protect: 'Поставить пароль', unlock: 'Снять пароль', sign: 'Сохранить', stamp: 'Добавить', pages: 'Сохранить' };
   function setGoLabel() {
     const m = opts.mode;
     $('go-label').textContent = m === 'convert' ? 'Конвертировать' : m === 'compress' ? 'Сжать' : m === 'trim' ? 'Обрезать' : m === 'bg' ? 'Убрать фон' : m === 'up' ? 'Увеличить' : m === 'tools' ? ({ frames: 'Достать кадры', collage: 'Склеить', favicon: 'Сделать значки' }[opts.xtool] || 'Готово') : m === 'meta' ? (opts.mwhat === 'gps' ? 'Удалить место съёмки' : 'Удалить метаданные') : PT_GO[opts.ptool] || 'Объединить';
@@ -1891,9 +1962,10 @@ details.more-help[open] { display: grid; gap: 8px; }
         else if (pdfMode) {
           const move = opts.ptool === 'merge' ? moveBtns(it) : '';
           const pagesBtn = opts.ptool === 'pages' && it.kind === 'pdf' ? `<button class="btn small" type="button" data-porg="${it.id}"${busy ? ' disabled' : ''}>Страницы${it.porg ? ' ✓' : ''}</button>` : '';
+          const hideBtn = opts.ptool === 'redact' && it.kind === 'pdf' ? `<button class="btn small" type="button" data-redact="${it.id}"${busy ? ' disabled' : ''}>Закрасить${it.boxes && it.boxes.length ? ` (${it.boxes.length})` : ''}</button>` : '';
           const place = opts.ptool === 'sign' && it.kind === 'pdf' ? `<button class="btn small" type="button" data-sign="${it.id}"${busy ? ' disabled' : ''}>Разместить${it.marks && it.marks.length ? ` (${it.marks.length})` : ''}</button>` : '';
           const outExt = opts.ptool === 'stamp' && it.kind === 'image' ? stampExt(it) : 'pdf';
-          right = `<div class="to">${it.kind === 'image' ? editBtn : ''}${move}${place}${pagesBtn}<span class="arrow" aria-hidden="true">→</span>${chip(outExt, OUT_FAMILY[outExt])}</div>`;
+          right = `<div class="to">${it.kind === 'image' ? editBtn : ''}${move}${place}${hideBtn}${pagesBtn}<span class="arrow" aria-hidden="true">→</span>${chip(outExt, OUT_FAMILY[outExt])}</div>`;
         }
         else if (compress) {
           const plan = compressPlan(it);
@@ -2137,7 +2209,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     return `<details class="tip" data-cat="${c}"${open ? ' open' : ''}><summary><span class="dot" style="background:var(--fam-${c})"></span>${t.title}</summary><ul>${t.items.filter(tipOn).map(x => `<li>${tipText(x)}</li>`).join('')}</ul></details>`;
   }
   function renderTips(cats) {
-    const present = CAT_ORDER.filter(c => cats.has(c) && TIPS[opts.mode][c] && TIPS[opts.mode][c].items.some(tipOn) && !(opts.mode === 'pdf' && c === 'image' && opts.ptool !== 'merge'));
+    const present = CAT_ORDER.filter(c => cats.has(c) && TIPS[opts.mode][c] && TIPS[opts.mode][c].items.some(tipOn) && !(opts.mode === 'pdf' && c === 'image' && !['merge', 'ocr'].includes(opts.ptool)));
     const html = present.length ? present.map(c => tipHtml(c, tipState.has(c) ? tipState.get(c) : true)).join('')
       : `<p class="hint">${items.length ? 'Для этих файлов здесь подсказок нет.' : 'Добавьте файлы, и здесь появятся подсказки и настройки именно для них.'}</p>`;
     // Rebuilt only when something changed, so an open or closed tip stays as the user left it
@@ -2181,8 +2253,8 @@ details.more-help[open] { display: grid; gap: 8px; }
       ? `В PDF ${n} стр. Для такого объёма берите JPG и 96–150 dpi, а результат упакуется в один ZIP. Нужна только часть: впишите страницы.`
       : 'Каждая страница станет отдельной картинкой. Нужна только часть документа: впишите страницы, например 1-5, 8, 11-.';
   }
-  function parsePages(str, n) {
-    const s = String(str || '').trim();
+  function parsePages(str, n, keep = false) {
+    const s = String(str || '').trim().replace(/\s*[-–—]\s*(?=\d)/g, '-');
     if (!s) return Array.from({ length: n }, (_, i) => i + 1);
     const set = new Set();
     for (const part of s.split(/[,;\s]+/).filter(Boolean)) {
@@ -2191,11 +2263,12 @@ details.more-help[open] { display: grid; gap: 8px; }
       let a = m[1] === '' ? 1 : +m[1];
       let b = m[2] ? (m[3] === '' ? n : +m[3]) : a;
       if (m[1] === '' && !m[2]) throw new Error(`Не понял страницы «${part}». Пример: 1-5, 8, 11-`);
+      if (keep && a > b) { for (let p = Math.min(n, a); p >= Math.max(1, b); p--) set.add(p); continue; } // 7-5: backwards
       if (a > b) [a, b] = [b, a];
       for (let p = Math.max(1, a); p <= Math.min(n, b); p++) set.add(p);
     }
     if (!set.size) throw new Error(`В PDF ${n} стр., а выбранных страниц в нём нет.`);
-    return [...set].sort((x, y) => x - y);
+    return keep ? [...set] : [...set].sort((x, y) => x - y);
   }
   // Several outputs from one source go into a single ZIP when there are many of them (or when asked)
   async function maybePack(it, outs) {
@@ -2941,7 +3014,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         else pdf.addPage([pw, ph], orient);
         let x = 0, y = 0, w = pw, h = ph;
         if (opts.page !== 'fit') {
-          const m = 28, k = Math.min((pw - 2 * m) / c.width, (ph - 2 * m) / c.height);
+          const m = opts.pmargin, k = Math.min((pw - 2 * m) / c.width, (ph - 2 * m) / c.height);
           w = c.width * k; h = c.height * k; x = (pw - w) / 2; y = (ph - h) / 2;
           pdf.setFillColor(opts.bg); pdf.rect(0, 0, pw, ph, 'F');
         }
@@ -3634,9 +3707,9 @@ details.more-help[open] { display: grid; gap: 8px; }
         if (stopRequested) throw new Stopped();
         const page = await doc.getPage(n);
         // Lines are rebuilt from positions: pdf.js often gives words without the spaces between them
-        let L = await pdfPageLayout(page, false);
-        if (!L.lines.length && opts.ocr) { L = await ocrPdfPage(page, item, pages.length > 1 ? `стр. ${k + 1} из ${pages.length}: ` : ''); ocred++; }
-        parts.push(parasText(pdfParas(L)));
+        let L = await pdfPageLayout(page, 'tables');
+        if (!L.lines.length && !L.tables.length && opts.ocr) { L = await ocrPdfPage(page, item, pages.length > 1 ? `стр. ${k + 1} из ${pages.length}: ` : ''); ocred++; }
+        parts.push(layoutText(L));
         page.cleanup();
       }
       const text = parts.join('\n\n').trim();
@@ -3653,6 +3726,21 @@ details.more-help[open] { display: grid; gap: 8px; }
     if (/sans|arial|helvet|verdana|calibri|segoe|tahoma|roboto|open|inter|golos|pt ?sans/i.test(n)) return 'Arial';
     if (/times|serif|roman|georgia|garamond|cambria|minion|book|pt ?serif|palatin/i.test(n)) return 'Times New Roman';
     return 'Arial';
+  }
+  // Full stops and digits taken from another font are listed apart, while the text around them comes as one long piece with a space in their place:
+  // each such scrap goes back to its place, or the stops would all pile up at the end of the line
+  let inkCtx = null;
+  function fitInside(items) {
+    const big = items.filter(i => i.s.length > 8);
+    for (let n = items.length - 1; n >= 0; n--) {
+      const it = items[n]; if (it.s.trim().length > 4) continue;
+      const host = big.find(b => b !== it && Math.abs(b.y - it.y) < 1 && it.x > b.x + 1 && it.x + it.w < b.x + b.w - 1); if (!host) continue;
+      inkCtx = inkCtx || document.createElement('canvas').getContext('2d'); inkCtx.font = `20px ${host.f}`;
+      const t = host.s, k = host.w / inkCtx.measureText(t).width; let best = -1, bd = host.size * 1.6;
+      for (let i = t.indexOf(' '); i >= 0; i = t.indexOf(' ', i + 1)) { const d = Math.abs(host.x + inkCtx.measureText(t.slice(0, i)).width * k - it.x); if (d < bd) { bd = d; best = i; } }
+      if (best < 0) continue;
+      host.s = t.slice(0, best) + (/^[.,;:!?)»…%]/.test(it.s) ? '' : ' ') + it.s.trim() + t.slice(best); items.splice(n, 1);
+    }
   }
   // One page → lines in reading order (each with runs of the same style), page size, and pictures if asked for
   async function pdfPageLayout(page, withImages) {
@@ -3675,8 +3763,9 @@ details.more-help[open] { display: grid; gap: 8px; }
       const t = U.transform(vp.transform, it.transform);
       const size = Math.hypot(t[2], t[3]);
       if (size < 1) continue;
-      items.push({ s: it.str, x: t[4], y: t[5], w: Math.abs(it.width) || it.str.length * size * 0.5, size, ...style(it.fontName) });
+      items.push({ s: it.str.replace(/[\uf0b7\uf0a7\uf0d8\uf0fc\uf0a8\uf076]/g, '•'), x: t[4], y: t[5], w: Math.abs(it.width) || it.str.length * size * 0.5, size, ...style(it.fontName) });
     }
+    fitInside(items);
     // Filled-in form fields are not part of the page text, they are kept apart
     for (const a of await page.getAnnotations().catch(() => [])) {
       const v = Array.isArray(a.fieldValue) ? a.fieldValue.join(', ') : a.fieldValue;
@@ -3688,7 +3777,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     const tables = withImages ? ruledTables(ops, vp, items) : [];
     const out = layoutFromItems(tables.length ? items.filter(it => !it.cell) : items, W, H);
     out.tables = tables;
-    if (withImages) out.images = await pdfPageImages(page, ops, vp, out.lines.length > 0);
+    if (withImages) findOpenTables(out);
+    if (withImages === true) out.images = await pdfPageImages(page, ops, vp, out.lines.length > 0);
     return out;
   }
   // Tables drawn with lines: the lines make a grid, the words fall into its cells, a missing line between cells joins them
@@ -3791,7 +3881,9 @@ details.more-help[open] { display: grid; gap: 8px; }
       if (best && best.cross <= rows.length * 0.15) {
         const g = best.g, sideW = (side, a, b) => rows.map(r => r.items.filter(i => side ? i.x >= g : ex(i) <= g)).filter(p => p.length).map(p => (Math.max(...p.map(ex)) - p[0].x) / (b - a));
         const lw = sideW(false, L0, g), rw = sideW(true, g, R0);
-        if (lw.length >= 5 && rw.length >= 5 && median(lw) > 0.6 && median(rw) > 0.6) gut = g;
+        // A row of a table has wide gaps inside its half of the page, a line of running text doesn't
+        const gappy = side => { const p = rows.map(r => r.items.filter(i => side ? i.x >= g : ex(i) <= g)).filter(q => q.length); return p.filter(q => q.some((i, k) => k && i.x - ex(q[k - 1]) > i.size * 1.6)).length > p.length * 0.25; };
+        if (lw.length >= 5 && rw.length >= 5 && median(lw) > 0.6 && median(rw) > 0.6 && !gappy(false) && !gappy(true)) gut = g;
       }
     }
     // One stretch of a row → a line. A wide gap means table cells (joined with a tab),
@@ -3800,7 +3892,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       const size = Math.max(...its.map(i => i.size));
       const gaps = its.slice(1).map((it, k) => it.x - ex(its[k])).filter(g => g > size * 0.15);
       const justified = its[0].x - L < size && R - ex(its[its.length - 1]) < size * 1.5 && gaps.length && Math.max(...gaps) < Math.min(...gaps) * 1.6 + size * 0.3 && Math.max(...gaps) < size * 4;
-      const ln = { y, size, x0: its[0].x, x1: Math.max(...its.map(ex)), runs: [], last: ' ', tab: false, L, R, cells: [] };
+      const ln = { y, size, x0: its[0].x, x1: Math.max(...its.map(ex)), runs: [], last: ' ', tab: false, L, R, cells: [], its };
       const cell = it => { ln.cells.push({ x0: it.x, x1: ex(it), runs: [], last: ' ' }); };
       cell(its[0]);
       its.forEach((it, k) => {
@@ -4001,8 +4093,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     // Sizes read off a picture wobble from line to line: the ones close to the usual size are set to it
     const body = median(lines.map(l => l.size));
     lines.forEach(l => { if (Math.abs(l.size - body) < body * 0.15) l.size = body; });
-    const items = lines.flatMap(l => l.words.map(wd => ({ s: wd.text.trim(), x: wd.bbox.x0 * k, y: l.y, w: (wd.bbox.x1 - wd.bbox.x0) * k, size: l.size, b: false, i: false, f: 'Times New Roman' })));
-    return layoutFromItems(items, W, H);
+    const items = lines.flatMap(l => l.words.map((wd, i) => ({ s: !i && l.words.length > 1 && /^[*«•°]$/.test(wd.text.trim()) ? '•' : wd.text.trim(), x: wd.bbox.x0 * k, y: l.y, w: (wd.bbox.x1 - wd.bbox.x0) * k, size: l.size, b: false, i: false, f: 'Times New Roman' })));
+    return findOpenTables({ ...layoutFromItems([...items], W, H), words: items });
   }
   // A PDF page drawn at about 300 dpi (less for huge pages), then read
   async function ocrPdfPage(page, item, label) {
@@ -4029,9 +4121,10 @@ details.more-help[open] { display: grid; gap: 8px; }
     const W = 595.28, k = W / c.width, H = Math.max(841.89, c.height * k);
     const L = await ocrLayout(c, k, W, H, item, '');
     c.width = c.height = 0;
-    if (!L.lines.length) throw new Error('Текст на картинке не нашёлся. Нужна чёткая фотография документа или скриншот с текстом.');
+    if (!L.lines.length && !L.tables.length) throw new Error('Текст на картинке не нашёлся. Нужна чёткая фотография документа или скриншот с текстом.');
     const base = baseOf(item.file.name);
-    if (target === 'txt') return [{ name: `${base}.txt`, blob: textBlob(parasText(pdfParas(L)) + '\n', 'text/plain') }];
+    if (target === 'txt') return [{ name: `${base}.txt`, blob: textBlob(layoutText(L) + '\n', 'text/plain') }];
+    if (target === 'xlsx') return [{ name: `${base}.xlsx`, blob: await layoutsToXlsx([{ n: 1, L }], item) }];
     return [{ name: `${base}.docx`, blob: await layoutsToDocx([L], base) }];
   }
 
@@ -4111,12 +4204,12 @@ details.more-help[open] { display: grid; gap: 8px; }
           columnWidths: t.xs.slice(1).map((x, i) => tw((x - t.xs[i]) * k)),
           borders: t.bare ? { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none } : undefined,
           margins: t.bare ? { left: 0, right: 60 } : { left: 80, right: 80, top: 20, bottom: 20 },
-          rows: t.rows.map(row => new D.TableRow({ children: row.map(c => {
+          rows: t.rows.map(row => new D.TableRow({ children: row.map((c, ci) => {
             const ps = pdfParas({ lines: c.lines });
             const kids = ps.map(p => {
               const runs = []; p.lines.forEach((l, i) => { if (i) runs.push({ ...l.runs[0], t: ' ' }); runs.push(...l.runs); });
               const lg = p.minX - c.x0, rg = c.x1 - p.maxX, wide = c.x1 - c.x0;
-              return new D.Paragraph({ children: pieces(runs), alignment: t.bare ? undefined : lg > p.size && Math.abs(lg - rg) < Math.max(4, wide * 0.06) ? D.AlignmentType.CENTER : lg > wide * 0.3 && rg < p.size ? D.AlignmentType.RIGHT : undefined });
+              return new D.Paragraph({ children: pieces(runs), alignment: t.bare ? (t.right && t.right[ci] ? D.AlignmentType.RIGHT : undefined) : lg > p.size && Math.abs(lg - rg) < Math.max(4, wide * 0.06) ? D.AlignmentType.CENTER : lg > wide * 0.3 && rg < p.size ? D.AlignmentType.RIGHT : undefined });
             });
             return new D.TableCell({ columnSpan: c.cs > 1 ? c.cs : undefined, rowSpan: c.rs > 1 ? c.rs : undefined, width: { size: tw((c.x1 - c.x0) * k), type: D.WidthType.DXA }, children: kids.length ? kids : [new D.Paragraph({})] });
           }) })),
@@ -4188,6 +4281,129 @@ details.more-help[open] { display: grid; gap: 8px; }
     const out = new D.Document({ creator: 'Formater', title, styles: { default: { document: { run: { font, size: Math.round(body * 2) } } } }, sections });
     if (item) item.pdfScans = scans;
     return D.Packer.toBlob(out);
+  }
+
+  // ---------- PDF → Excel: tables with drawn lines, tables without them (columns are found by the empty strips between them), and the text around ----------
+  // How a cell goes into Excel: numbers, money, percents and dates become real ones, long codes and accounts stay text
+  function xlValue(t, ru) {
+    const s = t.replace(/[\u00a0\u202f\u2009]/g, ' ').trim(), v = s.replace(/^[−–]\s?/, '-'); if (!v) return null;
+    const m = /^(-?)([\d][\d ,.']*)\s?(₽|руб\.?|р\.|\$|€|%)?$/i.exec(v), date = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v);
+    if (date) { const [d, mo, y] = [+date[1], +date[2], +date[3]], u = Date.UTC(y, mo - 1, d), q = new Date(u); if (q.getUTCDate() === d && q.getUTCMonth() === mo - 1 && y > 1900) return { t: 'n', v: u / 864e5 + 25569, z: 'dd.mm.yyyy' }; }
+    if (m) {
+      let n = m[2].trim();
+      if (ru ? /^(\d{1,3}([ .']\d{3})+|\d+)(,\d+)?$/.test(n) || /^(\d{1,3}( \d{3})+|\d+)(\.\d+)?$/.test(n) || /^\d{1,3}(,\d{3})+\.\d+$/.test(n) : /^(\d{1,3}([, ']\d{3})+|\d+)(\.\d+)?$/.test(n) || /^\d+,\d{1,2}$/.test(n)) {
+        if (ru) n = /,\d{3}.*\./.test(n) ? n.replace(/,/g, '') : /,/.test(n) ? n.replace(/[ .']/g, '').replace(',', '.') : /^\d{1,3}(\.\d{3}){2,}$/.test(n) ? n.replace(/\./g, '') : n.replace(/[ ']/g, '');
+        else n = /^\d+,\d{1,2}$/.test(n) ? n.replace(',', '.') : n.replace(/[, ']/g, '');
+        const [a, b = ''] = n.split('.');
+        if (!(a.length > 1 && a[0] === '0') && a.length + b.length <= 15 && !(a.length >= 10 && !b && !/\D/.test(m[2].trim()))) {
+          const grouped = /\d[ ,.']\d{3}(?!\d)/.test(m[2]) && a.length > 3, frac = b ? '.' + '0'.repeat(b.length) : '', unit = m[3] || '';
+          if (unit === '%') return { t: 'n', v: +(m[1] + n) / 100, z: '0' + frac + '%' };
+          return { t: 'n', v: +(m[1] + n), z: (grouped ? '#,##0' : '0') + frac + (unit ? `" ${unit}"` : '') };
+        }
+      }
+    }
+    return { t: 's', v: noCtl(s) };
+  }
+  // Lines one under another → rows of cells. Columns are the strips that (almost) no row crosses
+  function openTable(lines) {
+    const X0 = Math.floor(Math.min(...lines.map(l => l.x0))), X1 = Math.ceil(Math.max(...lines.map(l => l.x1))), n = X1 - X0 + 1, busy = new Uint16Array(n), size = median(lines.map(l => l.size));
+    for (const l of lines) {
+      const own = new Uint8Array(n);
+      l.its.forEach((it, k) => { const nx = l.its[k + 1], end = it.x + it.w, to = nx && nx.x - end < size * 0.45 ? nx.x : end; for (let x = Math.max(0, Math.round(it.x - X0)); x < Math.min(n, Math.round(to - X0)); x++) own[x] = 1; });
+      own.forEach((v, x) => { busy[x] += v; });
+    }
+    const few = lines.length > 7 ? Math.floor(lines.length * 0.09) : 0, cuts = []; let from = -1;
+    for (let x = 0; x <= n; x++) { if (x < n && busy[x] <= few) { if (from < 0) from = x; continue; } if (from > 0 && x < n && x - from >= size * 0.5) cuts.push(X0 + (from + x) / 2); from = -1; }
+    const colOf = x => { let c = 0; while (c < cuts.length && x > cuts[c]) c++; return c; };
+    const gaps = lines.slice(1).map((l, i) => l.y - lines[i].y), usual = median(gaps), rows = [], n2 = cuts.length + 1;
+    lines.forEach((l, i) => {
+      const row = Array.from({ length: n2 }, () => []);
+      for (const it of l.its) row[colOf(it.x + Math.min(it.w / 2, size))].push(it);
+      // A second line of a long cell: closer to the row above than rows usually are, and the first column is empty
+      if (i && !row[0].length && gaps[i - 1] < size * 1.45 && gaps[i - 1] < usual * 0.8) row.forEach((q, c) => rows[rows.length - 1][c].push(...q)); else rows.push(row);
+    });
+    const col = c => rows.flatMap(q => q[c]), starts = Array.from({ length: n2 }, (_, c) => Math.min(...col(c).map(i => i.x))), xs = starts.map((x, c) => (c ? x - 3 : Math.min(X0, x))); xs.push(X1 + 1);
+    const spread = a => Math.max(...a) - Math.min(...a), right = starts.map((_, c) => { const q = rows.map(z => z[c]).filter(z => z.length); return c > 0 && q.length > 2 && spread(q.slice(1).map(z => Math.max(...z.map(i => i.x + i.w)))) < 2 && spread(q.slice(1).map(z => z[0].x)) > 4; });
+    return { bare: true, right, xs, x0: xs[0], x1: xs[n2], y0: lines[0].y - lines[0].size, y1: lines[lines.length - 1].y, rows: rows.map(q => q.map((its, c) => ({ cs: 1, rs: 1, x0: xs[c], x1: xs[c + 1], inside: its, lines: its.length ? layoutFromItems([...its], xs[c + 1] - xs[c], 1).lines : [] }))) };
+  }
+  // Rows of short pieces one under another, with no lines drawn, are a table too: they leave the running text and join the tables
+  function findOpenTables(L) {
+    const ls = L.lines, drop = new Set(); L.tables = L.tables || [];
+    const known = [...L.tables];
+    for (let i = 0; i < ls.length; i++) {
+      if (!ls[i].tab) continue;
+      let j = i, tabs = 1, k = i + 1;
+      while (k < ls.length && ls[k].y > ls[k - 1].y && ls[k].y - ls[k - 1].y < ls[k].size * 3.4 && !known.some(t => t.y0 > ls[i].y && t.y0 < ls[k].y)) { if (ls[k].tab) { j = k; tabs++; } else if (k - j > 2) break; k++; }
+      if (j - i < 3 || tabs < 4 || tabs < (j - i + 1) * 0.5) continue;
+      const t = openTable(ls.slice(i, j + 1)); if (t.xs.length < 3) continue;
+      L.tables.push(t); for (let q = i; q <= j; q++) drop.add(ls[q]); i = j;
+    }
+    if (drop.size) L.lines = ls.filter(l => !drop.has(l));
+    L.tables.sort((a, b) => a.y0 - b.y0);
+    return L;
+  }
+  const cellPlain = c => c.lines.map(l => l.text.replace(/\t/g, ' ')).reduce(joinLine, '').trim();
+  function layoutRows(L) {
+    const blocks = L.tables.map(t => ({ y: t.y0, table: true, rows: t.rows.map(row => row.map(c => ({ t: cellPlain(c), c: t.xs.findIndex(x => Math.abs(x - c.x0) < 0.5), cs: c.cs, rs: c.rs }))) }));
+    let was = null;
+    L.lines.forEach(l => {
+      const row = l.text.split('\t').map((t, c) => ({ t, c, cs: 1, rs: 1 })), near = was && l.tab && was.tab && row.length === was.row.length && l.y > was.y && l.y - was.y < l.size * 3.2;
+      if (near) { was.b.rows.push(row); was.b.table = true; was = { ...was, y: l.y }; return; }
+      const b = { y: l.y - l.size, rows: [row] }; blocks.push(b); was = { b, row, tab: l.tab, y: l.y };
+    });
+    return blocks.sort((a, b) => a.y - b.y);
+  }
+  // Page → plain text: paragraphs with the tables between them, cells apart by tabs
+  function layoutText(L) {
+    const paras = pdfParas(L), out = []; let from = 0;
+    for (const t of L.tables || []) {
+      let at = paras.findIndex((p, i) => i >= from && p.lines[0].y >= t.y0); if (at < 0) at = paras.length;
+      if (at > from) out.push(parasText(paras.slice(from, at))); from = at;
+      out.push(t.rows.map(row => { const line = []; row.forEach(c => { line[t.xs.findIndex(x => Math.abs(x - c.x0) < 0.5)] = cellPlain(c); }); return Array.from(line, v => v || '').join('\t').replace(/\t+$/, ''); }).join('\n'));
+    }
+    if (from < paras.length) out.push(parasText(paras.slice(from)));
+    return out.filter(Boolean).join('\n\n');
+  }
+  async function layoutsToXlsx(list, item) {
+    await need('xlsx');
+    const X = window.XLSX.utils, wb = X.book_new(), ru = list.some(p => [...p.L.lines, ...(p.L.tables || []).flatMap(t => t.rows.flat().flatMap(c => c.lines))].some(l => /[а-яё]/i.test(l.text)));
+    let ws = null, r = 0, widths = [], tables = 0;
+    const close = name => { if (!ws) return; ws['!ref'] = X.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, r - 1), c: Math.max(0, widths.length - 1) } }); ws['!cols'] = Array.from(widths, w => ({ wch: Math.min(60, Math.max(8, (w || 0) + 2)) })); X.book_append_sheet(wb, ws, name); ws = null; };
+    for (const { n, L } of list) {
+      if (!ws) { ws = { '!merges': [] }; r = 0; widths = []; } else r++;
+      for (const b of layoutRows(L)) {
+        const table = !!b.table; if (table) { tables++; if (r) r++; }
+        for (const row of b.rows) {
+          for (const c of row) {
+            const v = xlValue(c.t, ru); if (v) { ws[X.encode_cell({ r, c: c.c })] = v; if (table && c.cs === 1) widths[c.c] = Math.max(widths[c.c] || 0, c.t.length); else widths[c.c] = widths[c.c] || 0; }
+            if (c.cs > 1 || c.rs > 1) ws['!merges'].push({ s: { r, c: c.c }, e: { r: r + c.rs - 1, c: c.c + c.cs - 1 } });
+            for (let q = widths.length; q < c.c + c.cs; q++) widths[q] = widths[q] || 0;
+          }
+          r++;
+        }
+        if (table) r++;
+      }
+      if (!opts.xlOne) close(`Стр. ${n}`);
+    }
+    if (opts.xlOne) close('Лист1');
+    item.xlTables = tables;
+    return new Blob([window.XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  async function pdfToXlsx(item) {
+    const doc = await openPdf(item.file), list = [];
+    try {
+      const pages = parsePages(opts.pdfPages, doc.numPages);
+      for (const [k, n] of pages.entries()) {
+        if (stopRequested) throw new Stopped();
+        setNote(item, `страница ${k + 1} из ${pages.length}`);
+        const page = await doc.getPage(n); let L = await pdfPageLayout(page, 'tables');
+        if (!L.lines.length && !L.tables.length && opts.ocr) { L = await ocrPdfPage(page, item, `стр. ${k + 1} из ${pages.length}: `); item.pdfOcr = (item.pdfOcr || 0) + 1; }
+        if (L.lines.length || (L.tables || []).length) list.push({ n, L });
+        page.cleanup(); await tick();
+      }
+    } finally { doc.destroy(); }
+    if (!list.length) throw new Error(opts.ocr ? 'Текст на страницах не нашёлся: возможно, скан слишком бледный или на нём нет надписей.' : 'В PDF нет текстового слоя (похоже на скан). Включите «Распознавать сканы».');
+    return [{ name: `${baseOf(item.file.name)}.xlsx`, blob: await layoutsToXlsx(list, item) }];
   }
 
   // ---------- Tables ----------
@@ -5718,7 +5934,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
 
   // ---------- PDF tools: merge, split, pick pages, rotate (pages are copied as they are, nothing is re-rendered) ----------
-  const pdfOk = it => it.kind === 'pdf' || ((opts.ptool === 'merge' || opts.ptool === 'stamp') && it.kind === 'image' && it.ext !== 'svg');
+  const pdfOk = it => it.kind === 'pdf' || (['merge', 'stamp', 'ocr'].includes(opts.ptool) && it.kind === 'image' && it.ext !== 'svg');
   // Many PDFs (bank statements, official forms) open without a password but forbid printing or copying, and some are slightly damaged.
   // The PDF library refuses both, so on a failure qpdf first makes a clean copy. A file that really needs a password still asks for it
   async function withPdf(file, use) {
@@ -5834,9 +6050,13 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   }
   // ---------- Signature, text and date on top of PDF pages ----------
   const sg = { it: null, doc: null, page: 1, n: 1, s: 1, W: 0, H: 0, on: null };
-  async function openSigner(it) {
+  async function openSigner(it, hide = false) {
+    sg.key = hide ? 'boxes' : 'marks';
+    ['sg-add-sig', 'sg-add-text', 'sg-add-date'].forEach(k => { $(k).hidden = hide; }); $('sg-add-box').hidden = !hide;
+    $('sg-title').textContent = hide ? 'Что закрасить' : 'Подпись и текст на PDF'; $('sg-layer').classList.toggle('hiding', hide);
+    $('sg-hint').textContent = hide ? (COARSE ? 'Нажмите «Добавить полосу», перетащите её на нужное место и потяните за синий кружок.' : 'Обведите мышкой то, что нужно скрыть. Полосу можно двигать, синий кружок в углу меняет размер.') : 'Добавьте подпись, текст или дату и перетащите на место. Синий кружок в углу меняет размер, текст правится прямо на странице.';
     try { sg.doc = await openPdf(it.file); } catch (e) { toast(friendly(e)); return; }
-    sg.it = it; it.marks = it.marks || []; sg.n = sg.doc.numPages; sg.page = 1; sg.on = null;
+    sg.it = it; it[sg.key] = it[sg.key] || []; sg.n = sg.doc.numPages; sg.page = 1; sg.on = null;
     $('signer').hidden = false;
     await sgRender();
   }
@@ -5864,11 +6084,12 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   function sgMarks() {
     const layer = $('sg-layer'), s = sg.s;
     layer.innerHTML = '';
-    sg.it.marks.filter(m => m.page === sg.page).forEach(m => {
+    sg.it[sg.key].filter(m => m.page === sg.page).forEach(m => {
       const el = document.createElement('div');
       el.className = `mark ${m.type}${sg.on === m ? ' on' : ''}`;
       el.style.left = `${m.x * s}px`; el.style.top = `${m.y * s}px`;
       if (m.type === 'img') { el.style.width = `${m.w * s}px`; el.style.height = `${m.h * s}px`; el.innerHTML = `<img src="${m.src}" alt="">`; }
+      else if (m.type === 'box') { el.style.width = `${m.w * s}px`; el.style.height = `${m.h * s}px`; }
       else {
         const t = document.createElement('div'); t.className = 'txt'; t.contentEditable = 'plaintext-only'; t.spellcheck = false;
         if (t.contentEditable !== 'plaintext-only') t.contentEditable = 'true';
@@ -5880,7 +6101,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         requestAnimationFrame(measure);
       }
       el.insertAdjacentHTML('beforeend', `${m.type === 'text' ? '<button type="button" class="mv" aria-label="Передвинуть">✥</button>' : ''}<button type="button" class="rs" aria-label="Размер">⤡</button><button type="button" class="del" aria-label="Удалить">×</button>`);
-      el.querySelector('.del').addEventListener('click', () => { sg.it.marks = sg.it.marks.filter(x => x !== m); sg.on = null; sgMarks(); });
+      el.querySelector('.del').addEventListener('click', () => { sg.it[sg.key] = sg.it[sg.key].filter(x => x !== m); sg.on = null; sgMarks(); });
       const drag = (handle, onMove) => handle.addEventListener('pointerdown', e => {
         if (e.button) return; e.preventDefault(); select(m, el);
         try { handle.setPointerCapture(e.pointerId); } catch {}
@@ -5892,12 +6113,13 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       const clamp = () => { m.x = Math.min(Math.max(0, m.x), Math.max(0, sg.W - m.w)); m.y = Math.min(Math.max(0, m.y), Math.max(0, sg.H - m.h)); };
       const place = () => {
         clamp(); el.style.left = `${m.x * s}px`; el.style.top = `${m.y * s}px`;
-        if (m.type === 'img') { el.style.width = `${m.w * s}px`; el.style.height = `${m.h * s}px`; }
+        if (m.type !== 'text') { el.style.width = `${m.w * s}px`; el.style.height = `${m.h * s}px`; }
         else { const t = el.querySelector('.txt'); t.style.fontSize = `${m.size * s}px`; m.w = t.offsetWidth / s; m.h = t.offsetHeight / s; }
       };
-      drag(m.type === 'img' ? el : el.querySelector('.mv'), (dx, dy, st) => { m.x = st.x + dx; m.y = st.y + dy; });
+      drag(m.type !== 'text' ? el : el.querySelector('.mv'), (dx, dy, st) => { m.x = st.x + dx; m.y = st.y + dy; });
       drag(el.querySelector('.rs'), (dx, dy, st) => {
-        if (m.type === 'img') { const w = Math.max(20, st.w + dx); m.h = st.h * w / st.w; m.w = w; }
+        if (m.type === 'box') { m.w = Math.max(6, st.w + dx); m.h = Math.max(6, st.h + dy); }
+        else if (m.type === 'img') { const w = Math.max(20, st.w + dx); m.h = st.h * w / st.w; m.w = w; }
         else m.size = Math.min(96, Math.max(5, st.size * (st.w + dx) / st.w));
       });
       layer.appendChild(el);
@@ -5907,9 +6129,19 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   function sgAdd(m) {
     m.page = sg.page;
     m.x = Math.max(0, (sg.W - (m.w || 120)) / 2); m.y = Math.max(0, sg.H * 0.72);
-    sg.it.marks.push(m); sg.on = m; sgMarks();
+    sg.it[sg.key].push(m); sg.on = m; sgMarks();
     if (m.type === 'text') { const t = $('sg-layer').querySelector('.mark.on .txt'); if (t) { t.focus(); document.getSelection().selectAllChildren(t); } }
   }
+  $('sg-add-box').addEventListener('click', () => { const top = Math.max(0, $('sg-stage').scrollTop / sg.s), n = sg.it.boxes.filter(b => b.page === sg.page).length; const m = { type: 'box', w: 150, h: 20 }; sgAdd(m); m.y = Math.min(sg.H - 24, top + Math.min(sg.H, $('sg-stage').clientHeight / sg.s) * 0.4 + n % 6 * 26); sgMarks(); });
+  $('sg-layer').addEventListener('pointerdown', e => { // a mouse draws a box right on the page; a finger scrolls, so it has the button
+    if (sg.key !== 'boxes' || e.button || e.pointerType === 'touch' || e.target !== $('sg-layer')) return;
+    e.preventDefault(); const L = $('sg-layer'), r = L.getBoundingClientRect(), at = ev => [Math.min(sg.W, Math.max(0, (ev.clientX - r.left) / sg.s)), Math.min(sg.H, Math.max(0, (ev.clientY - r.top) / sg.s))], [x0, y0] = at(e), el = document.createElement('div'); el.className = 'mark box'; L.appendChild(el); L.setPointerCapture(e.pointerId);
+    let b = null;
+    const mv = ev => { const [x, y] = at(ev); b = { type: 'box', page: sg.page, x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0) }; Object.assign(el.style, { left: `${b.x * sg.s}px`, top: `${b.y * sg.s}px`, width: `${b.w * sg.s}px`, height: `${b.h * sg.s}px` }); };
+    const up = () => { L.removeEventListener('pointermove', mv); L.removeEventListener('pointerup', up); L.removeEventListener('pointercancel', up); if (b && b.w > 3 && b.h > 3) sg.it.boxes.push(b); sgMarks(); };
+    L.addEventListener('pointermove', mv); L.addEventListener('pointerup', up); L.addEventListener('pointercancel', up);
+  });
+  $('queue').addEventListener('click', e => { const b = e.target.closest('[data-redact]'); if (!b || busy) return; const it = items.find(i => i.id === +b.dataset.redact); if (it) openSigner(it, true); });
   $('sg-add-text').addEventListener('click', () => sgAdd({ type: 'text', text: 'Текст', size: 12, w: 40, h: 15 }));
   $('sg-add-date').addEventListener('click', () => sgAdd({ type: 'text', text: new Date().toLocaleDateString('ru-RU'), size: 12, w: 60, h: 15 }));
   $('sg-prev').addEventListener('click', () => { if (sg.page > 1) { sg.page--; sg.on = null; sgRender(); } });
@@ -6030,8 +6262,12 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     g.font = font; g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, px * 0.1, h / 2);
     return c;
   }
+  const wmOn = () => (opts.wmKind === 'logo' ? !!wmLogo : !!opts.wmText.trim());
+  const wmMark = (px, color) => (!wmOn() ? null : opts.wmKind === 'logo' ? wmLogo : wmPng(opts.wmText.trim(), px, opts.wmColor || color));
   // Where the copies of the watermark go on a page of W x H (as it is seen), as centres, box sizes and an angle (degrees, counterclockwise)
   function wmSpots(W, H, ratio) {
+    if (opts.wmKind === 'logo' && opts.wmMode !== 'tile') { const c = opts.wmMode === 'corner', k = c ? 0.2 : 0.55, w = Math.min(W * k, H * k / ratio), h = w * ratio; return [c ? { cx: W - w / 2 - W * 0.04, cy: H - h / 2 - W * 0.04, w, h, a: 0 } : { cx: W / 2, cy: H / 2, w, h, a: 0 }]; }
+    if (opts.wmKind === 'logo') { const w = Math.min(W, H) * 0.2 / Math.max(1, ratio), h = w * ratio, out = [], s = Math.max(w, h) * 1.9; for (let y = s / 2, row = 0; y < H + s / 2; y += s, row++) for (let x = (row % 2 ? 0 : s / 2); x < W + s; x += s) out.push({ cx: x, cy: y, w, h, a: 0 }); return out; }
     const diag = Math.hypot(W, H);
     if (opts.wmMode === 'corner') { const w = Math.min(W * 0.32, H * 0.32 / ratio * 3); return [{ cx: W - w / 2 - W * 0.04, cy: H - (w * ratio) / 2 - H * 0.03, w, h: w * ratio, a: 0 }]; }
     if (opts.wmMode === 'diag') { const a = Math.atan2(H, W) * 180 / Math.PI, w = diag * 0.7; return [{ cx: W / 2, cy: H / 2, w, h: w * ratio, a }]; }
@@ -6044,8 +6280,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const doc = await loadPdfLib(it.file);
     const view = await openPdf(it.file);
     try {
-      const text = opts.wmText.trim(), op = opts.wmOpacity / 100;
-      const mark = text ? wmPng(text, 160, opts.wmMode === 'corner' ? '#333333' : '#7a7a7a') : null;
+      const op = opts.wmOpacity / 100, mark = wmMark(160, opts.wmMode === 'corner' ? '#333333' : '#7a7a7a');
       const png = mark ? await doc.embedPng(mark.toDataURL('image/png')) : null;
       const font = opts.pnum ? await doc.embedFont(L.StandardFonts.Helvetica) : null;
       const pages = doc.getPages(), N = pages.length;
@@ -6060,8 +6295,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         };
         if (png) for (const sp of wmSpots(vp.width, vp.height, mark.height / mark.width)) pages[i].drawImage(png, { ...put(sp.cx, sp.cy, sp.w, sp.h, sp.a), width: sp.w, height: sp.h, opacity: op });
         if (font) {
-          const label = opts.pnumFmt === 'nof' ? `${i + 1} / ${N}` : String(i + 1), size = 10, tw = font.widthOfTextAtSize(label, size);
-          const cx = opts.pnumPos === 'br' ? vp.width - 36 - tw / 2 : vp.width / 2, cy = vp.height - 22;
+          if (opts.pnumSkip && i === 0) continue;
+          const from = opts.pnumFrom, label = opts.pnumFmt === 'nof' ? `${i + from} / ${N + from - 1}` : String(i + from), size = opts.pnumSize, tw = font.widthOfTextAtSize(label, size), [v, h] = opts.pnumPos;
+          const cx = h === 'r' ? vp.width - 36 - tw / 2 : h === 'l' ? 36 + tw / 2 : vp.width / 2, cy = v === 't' ? 24 : vp.height - 22;
           const p = put(cx, cy, tw, size * 0.7, 0);
           pages[i].drawText(label, { x: p.x, y: p.y, size, font, color: L.rgb(0.25, 0.25, 0.25), rotate: p.rotate });
         }
@@ -6072,27 +6308,26 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
   async function stampImage(it) {
     const d = await decodeItem(it), ext = stampExt(it);
     try {
-      const c = drawImage(d, ext === 'jpg', 0), g = c.getContext('2d'), text = opts.wmText.trim();
-      const mark = wmPng(text, Math.max(40, Math.round(Math.max(c.width, c.height) / 8)), '#ffffff');
+      const c = drawImage(d, ext === 'jpg', 0), g = c.getContext('2d'), mark = wmMark(Math.max(40, Math.round(Math.max(c.width, c.height) / 8)), '#ffffff');
       g.globalAlpha = opts.wmOpacity / 100;
       for (const sp of wmSpots(c.width, c.height, mark.height / mark.width)) {
         g.save(); g.translate(sp.cx, sp.cy); g.rotate(-sp.a * Math.PI / 180);
         // white text with a thin dark edge shows on light and dark photos alike
-        g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = sp.h * 0.06;
+        if (opts.wmKind === 'text' && !opts.wmColor) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = sp.h * 0.06; }
         g.drawImage(mark, -sp.w / 2, -sp.h / 2, sp.w, sp.h); g.restore();
       }
       return { name: `${baseOf(it.file.name)}${WORD('-с-водяным-знаком')}.${ext}`, blob: await encodeCanvas(c, ext, 0.92) };
     } finally { d.done(); }
   }
   async function runStamp(todo) {
-    if (!opts.wmText.trim() && !opts.pnum) { toast('Впишите текст водяного знака или отметьте «Пронумеровать страницы».'); $('wm-text').focus(); return; }
+    if (!wmOn() && !opts.pnum) { toast(opts.wmKind === 'logo' ? 'Выберите картинку логотипа или отметьте «Пронумеровать страницы».' : 'Впишите текст водяного знака или отметьте «Пронумеровать страницы».'); if (opts.wmKind === 'text') $('wm-text').focus(); return; }
     await need('pdflib');
     for (const it of todo) {
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; continue; }
-      if (it.kind === 'image' && !opts.wmText.trim()) { it.status = 'skip'; it.note = 'У фото нет страниц: впишите текст водяного знака'; continue; }
+      if (it.kind === 'image' && !wmOn()) { it.status = 'skip'; it.note = 'У фото нет страниц: нужен текст или логотип'; continue; }
       it.status = 'working'; it.note = ''; renderQueue(); await tick();
       try {
-        const out = it.kind === 'pdf' ? { name: `${baseOf(it.file.name)}${WORD(opts.wmText.trim() ? '-с-водяным-знаком' : '-с-номерами')}.pdf`, blob: await raceStop(stampPdf(it)) } : await raceStop(stampImage(it));
+        const out = it.kind === 'pdf' ? { name: `${baseOf(it.file.name)}${WORD(wmOn() ? '-с-водяным-знаком' : '-с-номерами')}.pdf`, blob: await raceStop(stampPdf(it)) } : await raceStop(stampImage(it));
         addResult(out, undefined, true); renderResults();
         it.status = 'done'; it.note = '';
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
@@ -6198,7 +6433,144 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       renderQueue();
     }
   }
+  // ---------- PDF: white margins cut off, words hidden for good, scans with real text ----------
+  // Where the page has something on it, in points as it is seen; null for an empty page
+  async function pageInk(page) {
+    const v1 = page.getViewport({ scale: 1 }), k = Math.min(2, 1000 / Math.max(v1.width, v1.height)), vp = page.getViewport({ scale: k });
+    const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    const d = g.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height, R = new Int32Array(H), C = new Int32Array(W);
+    // A scan's paper is rarely pure white, so the page's own usual shade is taken for paper
+    const hist = new Int32Array(256), L = new Uint8Array(W * H);
+    for (let i = 0; i < L.length; i++) { L[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; hist[L[i]]++; }
+    let paper = 255; for (let v = 254; v > 150; v--) if (hist[v] > hist[paper]) paper = v;
+    const edge = paper - (paper > 250 ? 12 : 40); // light grey tables count too, the dust of a scan doesn't
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (L[i] < edge) { R[y]++; C[x]++; }
+    c.width = c.height = 0;
+    const need = paper > 250 ? 1 : 3, first = a => { for (let i = 0; i < a.length; i++) if (a[i] >= need && (need === 1 || a[i + 1] >= need)) return i; return -1; }, last = a => a.length - 1 - first([...a].reverse());
+    const y0 = first(R), x0 = first(C); if (y0 < 0 || x0 < 0) return null;
+    return { x0: x0 / k, y0: y0 / k, x1: (last(C) + 1) / k, y1: (last(R) + 1) / k, W: v1.width, H: v1.height };
+  }
+  async function cropPdf(it) {
+    const doc = await loadPdfLib(it.file), view = await openPdf(it.file), pad = opts.cropPad * 72 / 25.4;
+    try {
+      const pages = doc.getPages(), set = opts.ptPages.trim() ? new Set(parsePages(opts.ptPages, pages.length)) : null; let cut = 0;
+      for (let i = 0; i < pages.length; i++) {
+        if (stopRequested) throw new Stopped();
+        if (set && !set.has(i + 1)) continue;
+        setNote(it, `страница ${i + 1} из ${pages.length}`);
+        const p = await view.getPage(i + 1), b = await pageInk(p); p.cleanup(); if (!b) continue;
+        const x0 = Math.max(0, b.x0 - pad), y0 = Math.max(0, b.y0 - pad), x1 = Math.min(b.W, b.x1 + pad), y1 = Math.min(b.H, b.y1 + pad);
+        if ((x1 - x0) * (y1 - y0) > b.W * b.H * 0.985) continue;
+        const vp = p.getViewport({ scale: 1 }), [ax, ay] = vp.convertToPdfPoint(x0, y0), [bx, by] = vp.convertToPdfPoint(x1, y1), q = [Math.min(ax, bx), Math.min(ay, by), Math.abs(ax - bx), Math.abs(ay - by)];
+        pages[i].setCropBox(...q); pages[i].setMediaBox(...q); for (const k of ['TrimBox', 'BleedBox', 'ArtBox']) pages[i].node.delete(window.PDFLib.PDFName.of(k));
+        cut++;
+      }
+      if (!cut) return null;
+      it.note = `поля убраны: ${cut} стр.`;
+      return new Blob([await doc.save()], { type: 'application/pdf' });
+    } finally { view.destroy(); }
+  }
+  // Hidden for good: a page with black boxes becomes a picture, so there is no text left under them to select or dig out.
+  // The rest of the pages stay as they were. In the source the hidden pages are emptied first: links and form fields can still point at them
+  async function redactPdf(it) {
+    const L = window.PDFLib, N = L.PDFName.of, src = await loadPdfLib(it.file), view = await openPdf(it.file), out = await L.PDFDocument.create();
+    try {
+      const pages = src.getPages(), on = new Map(); it.boxes.forEach(b => { if (!on.has(b.page)) on.set(b.page, []); on.get(b.page).push(b); });
+      const pics = new Map();
+      for (const [n, boxes] of on) {
+        if (stopRequested) throw new Stopped();
+        setNote(it, `страница ${n}`);
+        const page = await view.getPage(n), v1 = page.getViewport({ scale: 1 }), S = Math.min(220 / 72, Math.sqrt(24e6 / (v1.width * v1.height))), vp = page.getViewport({ scale: S });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await page.render({ canvasContext: g, viewport: vp }).promise;
+        g.fillStyle = '#000'; for (const b of boxes) g.fillRect(Math.floor(b.x * S), Math.floor(b.y * S), Math.ceil(b.w * S) + 1, Math.ceil(b.h * S) + 1);
+        const jpg = await canvasBlob(c, 'image/jpeg', 0.88), png = await canvasBlob(c, 'image/png'), small = png && png.size < jpg.size ? png : jpg;
+        pics.set(n, { bytes: await small.arrayBuffer(), png: small === png, w: v1.width, h: v1.height }); c.width = c.height = 0; page.cleanup();
+        const node = pages[n - 1].node, wipe = d => ['V', 'DV', 'RV', 'AP', 'Contents', 'TU', 'RC', 'Opt', 'I'].forEach(k => d.delete(N(k)));
+        const an = node.Annots && node.Annots(); if (an) for (let i = 0; i < an.size(); i++) { const d = an.lookup(i); if (!(d instanceof L.PDFDict)) continue; for (let p = d, z = 0; p instanceof L.PDFDict && z < 6; p = p.lookup(N('Parent')), z++) wipe(p); }
+        for (const k of ['Annots', 'Contents', 'Thumb', 'PieceInfo', 'Metadata', 'B', 'AA', 'StructParents']) node.delete(N(k));
+        node.set(N('Resources'), src.context.obj({}));
+      }
+      for (let i = 0; i < pages.length; i++) {
+        const p = pics.get(i + 1);
+        if (!p) { const [q] = await out.copyPages(src, [i]); q.node.delete(N('StructParents')); out.addPage(q); continue; }
+        const img = p.png ? await out.embedPng(p.bytes) : await out.embedJpg(p.bytes); out.addPage([p.w, p.h]).drawImage(img, { x: 0, y: 0, width: p.w, height: p.h });
+      }
+      return new Blob([await out.save()], { type: 'application/pdf' });
+    } finally { view.destroy(); }
+  }
+  // An empty font: every letter is blank but carries its code, so the words over a scan can be found, selected and copied
+  const BLANK_FONT = 'eNqFUU1Lw0AQfZukVYvoRfS6iAdBVBQRD4K0iODFQgXpTZeaJtAkDf2A9ubRoz/EXyEePQj+AkHQHxDxGN9uoraK+sLMznszuzO7gQBQwgVsyOrx+mZ5oVwHxDLVs0aoYkyjS35FvuUFwyYMxJ12vqvOV28Ode6atu1TsBfFGuMn2pIf9gYiMfWXdMWg3VD5/lvNQzWI2dcinySXkQrdlerGA/k9eSdud3vME9a+zkPPSmu+yYPT2d1X2PaLzj6fOPXRNYc5OWtHItMdBsmXMgZhFOuTW/gOWyR8hQIc/I+x0/cIM738tV6OTJb11reeoxdmdcxeh5/mMk0znz7+uIdGEUe5LjjvxzQWJshEXlEwPYQzRaXEf5zFFmYwn8dFrVcCFbVqrtcPVAcVBFCI0EINLjz0De/k0/6BdwMIPJs=';
+  function blankFont(doc) {
+    const L = window.PDFLib, c = doc.context, name = L.PDFName.of, un = b => Uint8Array.from(atob(b), x => x.charCodeAt(0));
+    const file = c.register(L.PDFRawStream.of(c.obj({ Filter: 'FlateDecode', Length1: 612 }), un(BLANK_FONT)));
+    const map = new Uint8Array(131072); for (let i = 1; i < map.length; i += 2) map[i] = 1;
+    const desc = c.register(c.obj({ Type: 'FontDescriptor', FontName: 'Blank', Flags: 5, FontBBox: [0, -200, 500, 800], ItalicAngle: 0, Ascent: 800, Descent: -200, CapHeight: 800, StemV: 80, FontFile2: file }));
+    const cid = c.register(c.obj({ Type: 'Font', Subtype: 'CIDFontType2', BaseFont: 'Blank', CIDSystemInfo: { Registry: L.PDFString.of('Adobe'), Ordering: L.PDFString.of('Identity'), Supplement: 0 }, FontDescriptor: desc, DW: 500, CIDToGIDMap: c.register(c.flateStream(map)) }));
+    const uni = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n100 beginbfrange\n${Array.from({ length: 100 }, (_, i) => { const h = i.toString(16).padStart(2, '0'); return `<${h}00> <${h}FF> <${h}00>`; }).join('\n')}\nendbfrange\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
+    return c.register(c.obj({ Type: name('Font'), Subtype: 'Type0', BaseFont: 'Blank', Encoding: 'Identity-H', DescendantFonts: [cid], ToUnicode: c.register(c.flateStream(uni)) }));
+  }
+  async function readablePdf(it) {
+    const L = window.PDFLib; let doc, blob = it.file;
+    if (it.kind === 'image') { const o = await L.PDFDocument.create(); await imagePage(o, it); blob = await pdfBlob(o); }
+    doc = await loadPdfLib(blob); const view = await openPdf(blob);
+    try {
+      const pages = doc.getPages(), N = pages.length, set = opts.ptPages.trim() ? new Set(parsePages(opts.ptPages, N)) : null; let font = null, done = 0, had = 0;
+      for (let i = 0; i < N; i++) {
+        if (stopRequested) throw new Stopped();
+        if (set && !set.has(i + 1)) continue;
+        const page = await view.getPage(i + 1);
+        if ((await page.getTextContent()).items.some(t => t.str.trim())) { had++; page.cleanup(); continue; }
+        const { words } = await ocrPdfPage(page, it, N > 1 ? `стр. ${i + 1} из ${N}: ` : ''); page.cleanup();
+        if (!words || !words.length) continue;
+        font = font || blankFont(doc);
+        const p = pages[i], vp = page.getViewport({ scale: 1 }), key = p.node.newFontDictionary('Scan', font), R = vp.rotation * Math.PI / 180, co = Math.cos(R), si = Math.sin(R), n = v => +v.toFixed(3);
+        const res = [];
+        words.forEach((w, j) => {
+          const next = words[j + 1], text = w.s + (next && Math.abs(next.y - w.y) < 0.01 ? ' ' : ''), wide = text === w.s ? w.w : Math.max(w.w, next.x - w.x) , [x, y] = vp.convertToPdfPoint(w.x, w.y - w.size * 0.12);
+          const hex = [...Array(text.length).keys()].map(q => text.charCodeAt(q).toString(16).padStart(4, '0')).join('');
+          res.push(`/${key.asString().slice(1)} ${n(w.size)} Tf ${n(wide / (text.length * w.size * 0.5) * 100)} Tz ${n(co)} ${n(si)} ${n(-si)} ${n(co)} ${n(x)} ${n(y)} Tm <${hex}> Tj`);
+        });
+        p.node.normalizedEntries(); p.node.wrapContentStreams(doc.context.getPushGraphicsStateContentStream(), doc.context.getPopGraphicsStateContentStream());
+        p.node.addContentStream(doc.context.register(doc.context.flateStream(`q BT 3 Tr\n${res.join('\n')}\nET Q`)));
+        done++;
+      }
+      if (!done) { if (it.kind === 'image' || had < (set ? set.size : N)) throw new Error('Текст на страницах не нашёлся: возможно, скан слишком бледный или на нём нет надписей.'); return null; }
+      it.note = `текст добавлен: ${done} стр.`;
+      return new Blob([await doc.save()], { type: 'application/pdf' });
+    } finally { view.destroy(); }
+  }
+  // Tools that take a file and give one file back. null: there was nothing to do
+  const PT_ONE = {
+    crop: { run: cropPdf, name: '-без-полей', none: 'Белых полей тут нет, убирать нечего.' },
+    redact: { run: redactPdf, name: '-закрашено', ready: it => it.boxes && it.boxes.length, ask: 'Нажмите «Закрасить» и обведите, что нужно скрыть.' },
+    ocr: { run: readablePdf, name: '-с-текстом', none: 'В этом PDF текст уже выделяется, распознавать нечего.' },
+  };
+  async function runOne(todo) {
+    const T = PT_ONE[opts.ptool]; await need('pdflib');
+    for (const it of todo) {
+      if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; continue; }
+      if (T.ready && !T.ready(it)) { it.status = 'skip'; it.note = T.ask; renderQueue(); continue; }
+      it.status = 'working'; it.note = ''; renderQueue(); await tick();
+      try {
+        const blob = await raceStop(T.run(it));
+        if (!blob) { it.status = 'skip'; it.note = T.none; renderQueue(); continue; }
+        addResult({ name: `${baseOf(it.file.name)}${WORD(T.name)}.pdf`, blob }, undefined, true); renderResults();
+        it.status = 'done'; if (opts.ptool === 'redact') it.note = `закрашено мест: ${it.boxes.length}`;
+      } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
+      renderQueue();
+    }
+  }
+  // «1-3, 4-10, 11-» → one PDF for each piece; or every N pages
+  function splitParts(n) {
+    if (opts.splitBy === 'every') { const k = Math.max(1, Math.round(opts.splitN) || 1); return Array.from({ length: Math.ceil(n / k) }, (_, i) => Array.from({ length: Math.min(k, n - i * k) }, (_, j) => i * k + j + 1)); }
+    if (opts.splitBy === 'range') { if (!opts.ptPages.trim()) throw new Error('Впишите части через запятую, например 1-3, 4-10, 11-.'); return opts.ptPages.split(/[,;]+/).filter(s => s.trim()).map(s => parsePages(s, n)); }
+    return parsePages(opts.ptPages, n).map(p => [p]);
+  }
   async function runPdfTools(todo) {
+    if (PT_ONE[opts.ptool]) return runOne(todo);
     if (opts.ptool === 'pages') return runPages(todo);
     if (opts.ptool === 'stamp') return runStamp(todo);
     if (opts.ptool === 'sign') return runSign(todo);
@@ -6233,7 +6605,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       try {
         const src = await raceStop(loadPdfLib(it.file));
         const n = src.getPageCount(), base = baseOf(it.file.name);
-        const picked = (opts.ptool === 'rotate' && !opts.ptPages.trim()) ? null : parsePages(opts.ptPages, n);
+        const picked = (opts.ptool === 'rotate' && !opts.ptPages.trim()) ? null : opts.ptool === 'split' ? null : parsePages(opts.ptPages, n, opts.ptool === 'extract');
         if (opts.ptool === 'rotate') {
           const set = picked ? new Set(picked) : null;
           src.getPages().forEach((p, i) => { if (!set || set.has(i + 1)) p.setRotation(L.degrees((p.getRotation().angle + opts.prot) % 360)); });
@@ -6245,13 +6617,13 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
           addResult({ name: `${base}${WORD('-страницы')}.pdf`, blob: await pdfBlob(out) }, undefined, true);
           it.note = `${picked.length} стр.`;
         } else {
-          const outs = [], pad = String(n).length;
-          for (const [k, p] of picked.entries()) {
+          const outs = [], pad = String(n).length, num = v => String(v).padStart(pad, '0'), parts = splitParts(n);
+          for (const [k, part] of parts.entries()) {
             if (stopRequested) throw new Stopped();
-            setNote(it, `страница ${k + 1} из ${picked.length}`);
-            const one = await L.PDFDocument.create();
-            one.addPage((await one.copyPages(src, [p - 1]))[0]);
-            outs.push({ name: `${base}${WORD('-стр')}${String(p).padStart(pad, '0')}.pdf`, blob: await pdfBlob(one) });
+            setNote(it, `часть ${k + 1} из ${parts.length}`);
+            const one = await L.PDFDocument.create(), a = part[0], b = part[part.length - 1];
+            (await one.copyPages(src, part.map(p => p - 1))).forEach(p => one.addPage(p));
+            outs.push({ name: `${base}${WORD('-стр')}${num(a)}${b !== a ? '-' + num(b) : ''}.pdf`, blob: await pdfBlob(one) });
             if (k % 5 === 4) await tick();
           }
           const packed = await raceStop(maybePack(it, outs));
@@ -7344,10 +7716,10 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const t = item.target;
     if (item.link && t === normExt(item.ext) && !activeTrim(item)) return [{ name: `${baseOf(item.file.name)}.${t}`, blob: item.file }];
     switch (item.kind) {
-      case 'image': return t === 'pdf' ? [await imagesToPdf([item], `${baseOf(item.file.name)}.pdf`)] : (t === 'txt' || t === 'docx') ? imageOcr(item, t) : imageConvert(item, t);
+      case 'image': return t === 'pdf' ? [await imagesToPdf([item], `${baseOf(item.file.name)}.pdf`)] : ['txt', 'docx', 'xlsx'].includes(t) ? imageOcr(item, t) : imageConvert(item, t);
       case 'video': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : videoConvert(item, t);
       case 'audio': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : audioConvert(item, t);
-      case 'pdf': return t === 'txt' ? pdfToText(item) : t === 'docx' ? pdfToDocx(item) : pdfToImages(item, t);
+      case 'pdf': return t === 'txt' ? pdfToText(item) : t === 'docx' ? pdfToDocx(item) : t === 'xlsx' ? pdfToXlsx(item) : pdfToImages(item, t);
       case 'sheet': case 'json': return convertSheet(item, t);
       default: return convertDoc(item, t);
     }
@@ -7399,7 +7771,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       } catch (e) { console.error(e); toPdf.forEach(it => { it.status = 'error'; it.note = friendly(e); }); }
       renderQueue();
     }
-    const light = it => (it.kind === 'image' && !['pdf', 'txt', 'docx'].includes(it.target)) || (['sheet', 'json', 'md', 'html', 'txt', 'docx'].includes(it.kind) && it.target !== 'pdf');
+    const light = it => (it.kind === 'image' && !['pdf', 'txt', 'docx', 'xlsx'].includes(it.target)) || (['sheet', 'json', 'md', 'html', 'txt', 'docx'].includes(it.kind) && it.target !== 'pdf');
     await runAll(todo.filter(it => !(merged && toPdf.includes(it))), light, async it => {
       if (stopRequested) { it.status = 'error'; it.note = 'Остановлено'; return; }
       if (isAv(it) && !it.link && it.target === normExt(it.ext) && !activeTrim(it) && !(it.kind === 'video' ? opts.cvh || opts.cvfps || opts.cvmute : opts.abr || opts.mono)) {
@@ -7416,7 +7788,8 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         it.note = raw.length < 2 ? '' : outs.length === 1 ? `${files(raw.length)} в одном ZIP` : files(raw.length);
         if (it.pdfScans) { it.note = `${it.pdfScans} стр. без текста вставлены картинками`; it.pdfScans = 0; }
         if (it.pdfOcr) { it.note = `распознано ${it.pdfOcr} стр. скана, проверьте текст`; it.pdfOcr = 0; }
-        else if (it.kind === 'image' && (it.target === 'txt' || it.target === 'docx')) it.note = 'текст распознан, проверьте его';
+        else if (it.kind === 'image' && ['txt', 'docx', 'xlsx'].includes(it.target)) it.note = 'текст распознан, проверьте его';
+        else if (it.kind === 'pdf' && it.target === 'xlsx' && !it.xlTables) it.note = 'таблиц не нашлось, сохранён текст';
         withCut(it);
       } catch (e) { console.error(e); it.status = 'error'; it.note = friendly(e); }
       renderQueue();
