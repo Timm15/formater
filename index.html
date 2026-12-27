@@ -213,6 +213,7 @@ input[type="color"] { width: 36px; height: 28px; border: 1px solid var(--line); 
 .seg.words button { font-family: var(--body); font-size: 13px; }
 .seg.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
 .seg.grid2 button + button { border-left: 0; }
+.seg.grid2 button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* Matrix */
 .matrix-wrap { overflow-x: auto; }
@@ -639,7 +640,7 @@ details.more-help[open] { display: grid; gap: 8px; }
           </div>
           <p class="hint" id="pdf-hint" data-cats="pdf:png,jpg"></p>
         </div>
-        <div class="set" data-cats="audio:txt,srt video:txt,srt">
+        <div class="set" data-cats="audio:txt,srt,vtt video:txt,srt,vtt">
           <h3>Расшифровка речи</h3>
           <div class="field">
             <span id="asr-model-label">Модель</span>
@@ -657,7 +658,7 @@ details.more-help[open] { display: grid; gap: 8px; }
             </div>
           </div>
           <p class="hint">Whisper от OpenAI прямо в браузере. Модель скачивается один раз: «Быстрее» около 100 МБ, «Точнее» около 270 МБ. Час записи расшифровывается от 20 минут до часа, в зависимости от компьютера.</p>
-          <p class="hint">TXT — сплошной текст с абзацами по паузам, SRT — субтитры со временем для видеоплеера и YouTube.</p>
+          <p class="hint">TXT — сплошной текст с абзацами по паузам, SRT — субтитры со временем для видеоплеера и YouTube, VTT — для сайтов.</p>
         </div>
         <div class="set" data-cats="pdf:txt,docx,xlsx image:txt,docx,xlsx">
           <h3>Распознавание текста</h3>
@@ -1035,7 +1036,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       <div data-for="tools" hidden>
         <div class="set">
           <h3>Инструмент</h3>
-          <div class="seg words" role="group" aria-label="Инструмент" id="xtool">
+          <div class="seg words grid2" role="group" aria-label="Инструмент" id="xtool">
             <button type="button" data-v="frames" aria-pressed="true">Кадры из видео</button>
             <button type="button" data-v="collage" aria-pressed="false">Склеить фото</button>
             <button type="button" data-v="favicon" aria-pressed="false">Значки сайта</button>
@@ -1435,14 +1436,14 @@ details.more-help[open] { display: grid; gap: 8px; }
     json: 'json', md: 'md', markdown: 'md', html: 'html', htm: 'html', docx: 'docx', txt: 'txt', log: 'txt',
   };
   const FAMILY = { image: 'image', video: 'video', audio: 'audio', pdf: 'pdf', sheet: 'table', json: 'table', md: 'doc', html: 'doc', docx: 'doc', txt: 'doc' };
-  const OUT_FAMILY = { avif: 'image', srt: 'doc', png: 'image', jpg: 'image', webp: 'image', gif: 'image', bmp: 'image', ico: 'image', pdf: 'pdf', mp4: 'video', webm: 'video', mov: 'video', mkv: 'video', mp3: 'audio', wav: 'audio', ogg: 'audio', m4a: 'audio', csv: 'table', xlsx: 'table', ods: 'table', json: 'table', html: 'doc', md: 'doc', txt: 'doc', docx: 'doc', zip: 'other' };
-  const LABEL = { avif: 'AVIF', srt: 'SRT', png: 'PNG', jpg: 'JPG', webp: 'WEBP', gif: 'GIF', bmp: 'BMP', ico: 'ICO', pdf: 'PDF', mp4: 'MP4', webm: 'WEBM', mov: 'MOV', mkv: 'MKV', mp3: 'MP3', wav: 'WAV', ogg: 'OGG', m4a: 'M4A', txt: 'TXT', csv: 'CSV', xlsx: 'XLSX', ods: 'ODS', json: 'JSON', html: 'HTML', md: 'MD', docx: 'DOCX' };
-  const ORDER = ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'docx', 'xlsx', 'ods', 'csv', 'json', 'html', 'md', 'txt', 'srt'];
+  const OUT_FAMILY = { avif: 'image', srt: 'doc', vtt: 'doc', png: 'image', jpg: 'image', webp: 'image', gif: 'image', bmp: 'image', ico: 'image', pdf: 'pdf', mp4: 'video', webm: 'video', mov: 'video', mkv: 'video', mp3: 'audio', wav: 'audio', ogg: 'audio', m4a: 'audio', csv: 'table', xlsx: 'table', ods: 'table', json: 'table', html: 'doc', md: 'doc', txt: 'doc', docx: 'doc', zip: 'other' };
+  const LABEL = { avif: 'AVIF', srt: 'SRT', vtt: 'VTT', png: 'PNG', jpg: 'JPG', webp: 'WEBP', gif: 'GIF', bmp: 'BMP', ico: 'ICO', pdf: 'PDF', mp4: 'MP4', webm: 'WEBM', mov: 'MOV', mkv: 'MKV', mp3: 'MP3', wav: 'WAV', ogg: 'OGG', m4a: 'M4A', txt: 'TXT', csv: 'CSV', xlsx: 'XLSX', ods: 'ODS', json: 'JSON', html: 'HTML', md: 'MD', docx: 'DOCX' };
+  const ORDER = ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'docx', 'xlsx', 'ods', 'csv', 'json', 'html', 'md', 'txt', 'srt', 'vtt'];
   const MATRIX = [
-    ['Фото и картинки', ['jpg', 'png', 'webp', 'heic', 'gif', 'bmp', 'tiff', 'svg', 'avif', 'ico'], ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'txt']],
-    ['Видео', ['mp4', 'mov', 'webm', 'mkv', 'm4v', 'ts', 'ogv', '3gp'], ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt']],
-    ['Аудио', ['mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'aac'], ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt']],
-    ['PDF', ['pdf'], ['docx', 'png', 'jpg', 'txt']],
+    ['Фото и картинки', ['jpg', 'png', 'webp', 'heic', 'gif', 'bmp', 'tiff', 'svg', 'avif', 'ico'], ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'xlsx', 'txt']],
+    ['Видео', ['mp4', 'mov', 'webm', 'mkv', 'm4v', 'ts', 'ogv', '3gp'], ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt', 'vtt']],
+    ['Аудио', ['mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'aac'], ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt', 'vtt']],
+    ['PDF', ['pdf'], ['docx', 'xlsx', 'png', 'jpg', 'txt']],
     ['Таблицы', ['xlsx', 'xls', 'ods', 'csv', 'tsv'], ['xlsx', 'ods', 'csv', 'json', 'html', 'md', 'pdf']],
     ['Данные', ['json'], ['xlsx', 'csv', 'html', 'md', 'pdf']],
     ['Word', ['docx'], ['pdf', 'html', 'md', 'txt']],
@@ -1450,6 +1451,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     ['Веб-страницы', ['html'], ['docx', 'md', 'pdf', 'txt']],
     ['Текст', ['txt'], ['docx', 'pdf', 'html']],
     ['Обрезка', ['mp3', 'wav', 'm4a', 'ogg', 'mp4', 'mov', 'webm', 'mkv'], ['mp3', 'wav', 'm4a', 'ogg', 'mp4', 'webm', 'mov', 'mkv']],
+    ['Склейка', ['mp3', 'wav', 'm4a', 'mp4', 'mov', 'jpg', 'png'], ['mp3', 'm4a', 'wav', 'mp4', 'jpg', 'png']],
     ['Работа с PDF', ['pdf', 'jpg', 'png', 'webp', 'heic'], ['pdf']],
     ['Сжатие', ['jpg', 'png', 'webp', 'heic', 'pdf', 'mp4', 'mov', 'webm', 'mp3', 'wav'], ['jpg', 'png', 'webp', 'pdf', 'mp4', 'webm', 'mp3']],
     ['Метаданные', ['jpg', 'png', 'webp', 'heic', 'mp4', 'mov', 'mp3', 'wav', 'pdf', 'docx', 'xlsx'], ['jpg', 'png', 'webp', 'mp4', 'mov', 'mp3', 'wav', 'pdf', 'docx', 'xlsx']],
@@ -1461,8 +1463,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     const e = normExt(ext);
     const list = {
       image: ['png', 'jpg', 'webp', 'avif', 'gif', 'bmp', 'ico', 'pdf', 'docx', 'xlsx', 'txt'],
-      video: ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
-      audio: ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt'],
+      video: ['mp4', 'webm', 'mov', 'mkv', 'gif', 'mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt', 'vtt'],
+      audio: ['mp3', 'wav', 'ogg', 'm4a', 'txt', 'srt', 'vtt'],
       pdf: ['docx', 'xlsx', 'png', 'jpg', 'txt'],
       sheet: ['xlsx', 'ods', 'csv', 'json', 'html', 'md', 'pdf'],
       json: ['xlsx', 'csv', 'html', 'md', 'pdf'],
@@ -1711,7 +1713,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     $('bgnew-hint').textContent = BGNEW_HINT[opts.bgnew] || '';
   }
   bindSeg('bgnew', 'bgnew', String, () => { bgnewUi(); bgRedo(); });
-  const trimRedo = () => { if (opts.mode === 'trim') { resetDone(); renderQueue(); } };
+  const trimRedo = () => { if (opts.mode === 'trim') { setGoLabel(); resetDone(); renderQueue(); } };
   bindSeg('tmode', 'tmode', String, trimRedo); bindSeg('fadein', 'fadeIn', Number, trimRedo); bindSeg('fadeout', 'fadeOut', Number, trimRedo); bindSeg('speed', 'speed', Number, trimRedo);
   bindSeg('vrot', 'vrot', Number, trimRedo); bindSeg('vcrop', 'vcrop', String, trimRedo); bindCheck('norm', 'norm', trimRedo); bindCheck('vflip', 'vflip', trimRedo);
   const volUi = () => { $('vol').value = opts.vol; $('vol-out').textContent = `${opts.vol}%`; }; syncers.push(volUi); volUi();
@@ -1770,7 +1772,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   ['click', 'input', 'change'].forEach(ev => document.querySelector('.rail').addEventListener(ev, () => setTimeout(() => { $('reset-wrap').hidden = !settingsChanged(); }, 0)));
 
   const LEVELS = {
-    light: { q: 0.82, max: 0, colors: 256, bpp: 0.09, share: 0.8, vscore: 92, vfloor: 89, vsizes: [0], vkbps: 160, kbps: 192, hint: 'Почти без потери качества. Фото не уменьшаются в размерах.' },
+    light: { q: 0.82, max: 0, colors: 256, bpp: 0.09, share: 0.8, vscore: 92, vfloor: 89, vsizes: [0], vkbps: 160, kbps: 192, hint: 'Почти без потери качества, PNG совсем без потерь. Фото не уменьшаются в размерах.' },
     medium: { q: 0.7, max: 2560, colors: 256, bpp: 0.055, share: 0.65, vscore: 86, vfloor: 79, vsizes: [1080, 720], vkbps: 128, kbps: 128, hint: 'Разница видна только при сильном увеличении. Фото до 2560 px, видео до 1080p.' },
     strong: { q: 0.55, max: 1600, colors: 96, bpp: 0.035, share: 0.45, vscore: 78, vfloor: 70, vsizes: [1080, 720, 480], vkbps: 96, kbps: 96, hint: 'Максимально лёгкие файлы для мессенджеров и почты: небольшие потери видны, но картинка не рассыпается. Фото до 1600 px.' },
   };
@@ -1792,7 +1794,7 @@ details.more-help[open] { display: grid; gap: 8px; }
   const PT_GO = { redact: 'Закрасить', ocr: 'Распознать', crop: 'Убрать поля', merge: 'Объединить', split: 'Разделить', extract: 'Выбрать страницы', rotate: 'Повернуть', protect: 'Поставить пароль', unlock: 'Снять пароль', sign: 'Сохранить', stamp: 'Добавить', pages: 'Сохранить' };
   function setGoLabel() {
     const m = opts.mode;
-    $('go-label').textContent = m === 'convert' ? 'Конвертировать' : m === 'compress' ? 'Сжать' : m === 'trim' ? 'Обрезать' : m === 'bg' ? 'Убрать фон' : m === 'up' ? 'Увеличить' : m === 'tools' ? ({ frames: 'Достать кадры', collage: 'Склеить', favicon: 'Сделать значки' }[opts.xtool] || 'Готово') : m === 'meta' ? (opts.mwhat === 'gps' ? 'Удалить место съёмки' : 'Удалить метаданные') : PT_GO[opts.ptool] || 'Объединить';
+    $('go-label').textContent = m === 'convert' ? 'Конвертировать' : m === 'compress' ? 'Сжать' : m === 'trim' ? (fxOn({ kind: 'video' }) ? 'Применить' : 'Обрезать') : m === 'bg' ? 'Убрать фон' : m === 'up' ? 'Увеличить' : m === 'tools' ? ({ frames: 'Достать кадры', collage: 'Склеить', favicon: 'Сделать значки', ajoin: 'Склеить', vjoin: 'Склеить' }[opts.xtool] || 'Готово') : m === 'meta' ? (opts.mwhat === 'gps' ? 'Удалить место съёмки' : 'Удалить метаданные') : PT_GO[opts.ptool] || 'Объединить';
   }
   function resetDone() { items.forEach(it => { if (it.status === 'done' || it.status === 'error' || it.status === 'skip') { it.status = 'ready'; it.note = ''; } }); }
   function setMode(m) {
@@ -1975,7 +1977,8 @@ details.more-help[open] { display: grid; gap: 8px; }
           const list = targetsFor(it.ext, it.kind, !!tr || trimMode || it.link || isAv(it), it.frames);
           if (!list.includes(it.target)) it.target = defaultTarget(it.ext, it.kind);
           if (it.frames > 1 && it.target !== 'mp4' && it.status === 'ready') status = '<span class="status-warn">Возьмётся только первый кадр. Движение сохранится в MP4</span>';
-          right = `<div class="to">${trimBtn}${editBtn}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
+          const inOne = it.kind === 'image' && it.target === 'pdf' && opts.merge && items.filter(x => x.kind === 'image' && x.target === 'pdf').length > 1;
+          right = `<div class="to">${trimBtn}${editBtn}${inOne ? moveBtns(it) : ''}<span class="arrow" aria-hidden="true">→</span><select data-id="${it.id}" aria-label="Формат для ${esc(it.file.name)}">${list.map(t => `<option value="${t}"${t === it.target ? ' selected' : ''}>${LABEL[t]}</option>`).join('')}</select></div>`;
         }
         if (it.locked && it.status === 'ready' && !(pdfMode && opts.ptool === 'unlock')) status = '<span class="status-warn">PDF защищён паролем. Снять его: вкладка «PDF» → «Снять пароль»</span>';
         return `<li class="row">
@@ -2043,20 +2046,21 @@ details.more-help[open] { display: grid; gap: 8px; }
         'Значок рамки у фото: обрезать, повернуть, отразить. Есть готовые размеры фото на документы 3×4 см и 35×45 мм.',
         ['Несколько картинок в PDF соберутся в один документ. Это можно выключить в настройках.', () => items.filter(i => i.kind === 'image' && i.target === 'pdf').length > 1],
         ['ICO нужен для значков сайта: картинка вписывается в квадрат до 256 px.', 'image:ico'],
-        ['Word и TXT из фото: текст на снимке распознаётся, русский и английский. Лучше всего ровный, хорошо освещённый документ или скриншот.', 'image:docx,txt'],
+        ['Word, Excel и TXT из фото: текст на снимке распознаётся, русский и английский. Лучше всего ровный, хорошо освещённый документ или скриншот.', 'image:docx,txt,xlsx'],
       ] },
       video: { title: 'Видео', items: [
         'MP4 откроется на любом устройстве. WEBM легче и хорошо работает на сайтах.',
         'Чтобы достать звук из видео, выберите MP3.',
-        ['TXT и SRT из видео: речь расшифруется в текст или субтитры со временем. Всё считается на вашем устройстве.', 'video:txt,srt'],
+        ['TXT и SRT из видео: речь расшифруется в текст или субтитры со временем. Всё считается на вашем устройстве.', 'video:txt,srt,vtt'],
         ['GIF делается из первых 30 секунд. Ширину и число кадров выбирайте в настройках.', 'video:gif'],
-        'Значок с ножницами у файла обрежет начало и конец.',
+        'Чтобы видео стало легче без смены формата, оставьте тот же формат и выберите 720p или 30 кадров.',
+        'Значок с ножницами у файла обрежет начало и конец. Поворот, скорость и кадр 9:16 — на вкладке «Обрезка».',
       ] },
       audio: { title: 'Аудио', items: [
         'MP3 играет везде. WAV без потерь, но весит в 5–10 раз больше. M4A и OGG дают хорошее качество при малом весе.',
-        ['TXT расшифрует речь в текст, SRT сделает субтитры. Подходит для лекций, интервью и голосовых сообщений.', 'audio:txt,srt'],
+        ['TXT расшифрует речь в текст, SRT сделает субтитры. Подходит для лекций, интервью и голосовых сообщений.', 'audio:txt,srt,vtt'],
         'Ножницы справа от файла обрезают начало и конец. Тяните края на волне и слушайте результат до сохранения.',
-        'Чтобы только обрезать, оставьте тот же формат: он появится в списке после обрезки.',
+        'Громкость, скорость и плавное затихание — на вкладке «Обрезка», склейка записей — на вкладке «Ещё».',
       ] },
       pdf: { title: 'PDF', items: [
         ['Каждая страница станет отдельной картинкой.', 'pdf:png,jpg'],
@@ -2064,6 +2068,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         'Нужна часть документа: впишите страницы, например 1-5, 8, 11-.',
         ['Для больших PDF берите JPG и 96–150 dpi: это быстрее и легче для памяти.', 'pdf:png,jpg'],
         ['TXT достаёт текст. Страницы-сканы распознаются, если включено «Распознавать сканы».', 'pdf:txt'],
+        ['Excel: таблицы раскладываются по ячейкам, даже если линий у них нет. Суммы, проценты и даты становятся настоящими числами.', 'pdf:xlsx'],
         ['Word: текст, заголовки, жирный и курсив можно править, картинки переносятся. Сложная вёрстка с рамками и колонками может съехать.', 'pdf:docx'],
         ['Сканы распознаются: текст можно будет править. Проверьте его глазами, особенно цифры и фамилии.', () => opts.ocr && needed('pdf:docx')],
         ['Сканы без текстового слоя попадут в Word картинками страниц. Чтобы текст можно было править, включите «Распознавать сканы».', () => !opts.ocr && needed('pdf:docx')],
@@ -2075,21 +2080,23 @@ details.more-help[open] { display: grid; gap: 8px; }
       ] },
       doc: { title: 'Документы и текст', items: [
         'Word получается из Markdown, HTML и TXT: заголовки, списки, таблицы, ссылки и картинки сохраняются.',
-        ['В PDF страницы A4 сохраняются как картинки: вёрстка точная, но текст не выделяется.', 'doc:pdf'],
+        ['В PDF получаются страницы A4 с настоящим текстом: его можно выделить и найти.', 'doc:pdf'],
         'DOCX в HTML или Markdown удобно, чтобы вставить текст на сайт.',
       ] },
     },
     pdf: {
       pdf: { title: 'PDF', items: [
-        'Объединить: несколько PDF станут одним файлом. Порядок задаётся стрелками у файлов в очереди.',
-        'Разделить: каждая страница сохранится отдельным PDF, а много страниц сразу упакуются в ZIP.',
-        'Выбрать страницы: впишите, какие оставить, например 1-3, 7. Это же способ удалить лишние.',
-        'Повернуть: исправит сканы, которые легли боком. Можно повернуть только некоторые страницы.',
-        'Пароль: поставьте его на PDF перед отправкой по почте или снимите, если он мешает. Пароль никуда не отправляется и не сохраняется.',
-        'Страницы: все страницы миниатюрами, перетащите их в нужном порядке, поверните или уберите лишние.',
-        'Подписать: распишитесь мышкой или пальцем, впишите текст и дату и перетащите их на нужное место страницы.',
-        'Водяной знак и номера: «КОПИЯ» или ваше имя на каждой странице, а также номера страниц внизу.',
-        'Текст и качество страниц не меняются: страницы переносятся как есть, без пережатия.',
+        ['Объединить: несколько PDF станут одним файлом. Порядок задаётся стрелками у файлов в очереди.', () => opts.ptool === 'merge'],
+        ['Разделить: по одной странице, по несколько или своими частями, например 1-3, 4-10. Много файлов сразу упакуются в ZIP.', () => opts.ptool === 'split'],
+        ['Выбрать страницы: впишите, какие оставить, например 1-3, 7. Это же способ удалить лишние.', () => opts.ptool === 'extract'],
+        ['Повернуть: исправит сканы, которые легли боком. Можно повернуть только некоторые страницы.', () => opts.ptool === 'rotate'],
+        ['Пароль: поставьте его на PDF перед отправкой по почте или снимите, если он мешает. Пароль никуда не отправляется и не сохраняется.', () => /protect/.test(opts.ptool) || opts.ptool === 'unlock'],
+        ['Страницы: все страницы миниатюрами, перетащите их в нужном порядке, поверните или уберите лишние.', () => opts.ptool === 'pages'],
+        ['Подписать: распишитесь мышкой или пальцем, впишите текст и дату и перетащите их на нужное место страницы.', () => opts.ptool === 'sign'],
+        ['Водяной знак и номера: «КОПИЯ», ваше имя или логотип на каждой странице, а также номера страниц с любого числа.', () => opts.ptool === 'stamp'],
+        ['Закрасить: спрячет паспортные данные, суммы и имена так, что достать их из файла нельзя.', () => opts.ptool === 'redact'],
+        ['Скан с текстом: по скану заработает поиск, а текст можно будет скопировать.', () => opts.ptool === 'ocr'],
+        ['Качество страниц не меняется: они переносятся как есть, без пережатия.', () => opts.ptool !== 'redact'],
       ] },
       image: { title: 'Фото и картинки', items: [
         'Картинки при объединении становятся страницами PDF, каждая своего размера.',
@@ -2098,13 +2105,14 @@ details.more-help[open] { display: grid; gap: 8px; }
     },
     tools: {
       image: { title: 'Фото и картинки', items: [
-        ['Склейка берёт фото в порядке очереди. Удалите лишние крестиком.', () => opts.xtool === 'collage'],
+        ['Склейка берёт фото в порядке очереди. Порядок меняется стрелками.', () => opts.xtool === 'collage'],
         ['Значок лучше делать из квадратной картинки без мелких деталей: в 16 px они пропадут.', () => opts.xtool === 'favicon'],
         'Значок рамки у фото: обрезать перед склейкой или перед значками.',
       ] },
       video: { title: 'Видео', items: [
-        'Лист кадров — быстрый способ показать, что в ролике, не отправляя сам ролик.',
-        'Ножницы у видео: кадры возьмутся только с выбранного участка.',
+        ['Лист кадров — быстрый способ показать, что в ролике, не отправляя сам ролик.', () => opts.xtool === 'frames'],
+        ['Ножницы у видео: кадры возьмутся только с выбранного участка.', () => opts.xtool === 'frames'],
+        ['Ролики с разными размерами и частотой кадров тоже склеятся: они приводятся к одному виду.', () => opts.xtool === 'vjoin'],
       ] },
     },
     up: {
@@ -2128,6 +2136,7 @@ details.more-help[open] { display: grid; gap: 8px; }
     },
     trim: {
       video: { title: 'Видео', items: [
+        'Поворот, скорость, громкость и кадр 9:16 работают и без обрезки: просто выберите их ниже и нажмите кнопку.',
         'Видео пережимается заново, поэтому обрезка занимает время, зависящее от длины ролика.',
         'Оставьте тот же формат, если нужен тот же ролик, только короче. MP4 откроется везде.',
         'Прослушать можно только звук. Нужный момент проще найти по звуку и времени.',
@@ -2136,6 +2145,7 @@ details.more-help[open] { display: grid; gap: 8px; }
         'Двигайте левый и правый край на волне: сохранится только светлая часть.',
         'Кнопка «Прослушать» играет выбранный участок, так легко поймать нужную секунду.',
         'Чтобы не терять качество, оставьте тот же формат. Нужен другой, например MP3 для телефона, выберите его справа от файла.',
+        'Для рингтона выберите 30 секунд и плавное затихание 3 с. Тихую запись сделает слышной «Выровнять громкость».',
         'Файлов можно добавить сразу несколько: каждый обрежется по своему участку.',
       ] },
     },
@@ -2143,7 +2153,7 @@ details.more-help[open] { display: grid; gap: 8px; }
       image: { title: 'Фото и картинки', items: [
         'Средняя сила обычно уменьшает фото в 3–5 раз, разницу почти не видно.',
         'Для сайта или формы с лимитом задайте размер в КБ: качество подберётся само.',
-        'WEBP на выходе легче JPG. PNG со скриншотами сжимается уменьшением числа цветов.',
+        'WEBP на выходе легче JPG. PNG на «Слабо» сжимается совсем без потерь, на «Средне» и «Сильно» — уменьшением числа цветов.',
         'Фото для мессенджера: сила «Сильно», сторона до 1600 px.',
       ] },
       video: { title: 'Видео', items: [
@@ -2159,9 +2169,9 @@ details.more-help[open] { display: grid; gap: 8px; }
         'Ножницами можно убрать тишину в начале и конце.',
       ] },
       pdf: { title: 'PDF', items: [
-        'Сжимаются картинки и сканы внутри PDF, текст не трогается. Больше всего выигрывают сканы и PDF с фотографиями.',
+        'Сжимаются картинки и сканы внутри PDF, а из шрифтов убираются лишние буквы. Текст остаётся текстом.',
         'Для Госуслуг и других форм с лимитом впишите размер в КБ: сила подберётся сама.',
-        'PDF только из текста почти не сжимается: он и так лёгкий.',
+        'Больше всего выигрывают сканы, PDF с фотографиями и документы, склеенные из нескольких.',
       ] },
       table: { title: 'Таблицы и данные', items: ['Таблицы не сжимаются: они и так лёгкие.'] },
       doc: { title: 'Документы и текст', items: ['Документы не сжимаются: они и так лёгкие.'] },
@@ -3613,7 +3623,8 @@ details.more-help[open] { display: grid; gap: 8px; }
     }
     if (!chunks.some(c => c.text.trim())) throw new Error('Речь не распозналась: в записи тишина, музыка или другой язык.');
     const base = baseOf(item.file.name);
-    return [target === 'srt'
+    return [target === 'vtt'
+      ? { name: `${base}.vtt`, blob: textBlob('WEBVTT\n\n' + srtFrom(chunks).replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2'), 'text/vtt') } : target === 'srt'
       ? { name: `${base}.srt`, blob: textBlob(srtFrom(chunks), 'application/x-subrip') }
       : { name: `${base}.txt`, blob: textBlob(txtFrom(chunks), 'text/plain') }];
   }
@@ -4725,8 +4736,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
         const s = Math.min(1, 2200 / Math.max(e.naturalWidth, e.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round((e.naturalWidth || e.width) * s)); c.height = Math.max(1, Math.round((e.naturalHeight || e.height) * s));
         const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(e, 0, 0, c.width, c.height);
-        const png = /^data:image\/(png|gif|svg)/.test(e.src) && c.width * c.height < 5e5, v = { d: c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9), t: png ? 'PNG' : 'JPEG', n: 'p' + alias.size };
-        if (/^data:image\/(png|gif|svg)/.test(e.src) && !png) { const p2 = c.toDataURL('image/png'); if (p2.length < v.d.length) Object.assign(v, { d: p2, t: 'PNG' }); }
+        const v = { d: c.toDataURL('image/jpeg', 0.9), t: 'JPEG', n: 'p' + alias.size };
+        // Schemes and screenshots stay sharp as PNG; a photo saved as PNG goes in as JPEG, or the file would be many times heavier
+        if (/^data:image\/(png|gif|svg)/.test(e.src)) { const p2 = c.toDataURL('image/png'); if (p2.length < v.d.length * 1.6 || p2.length < 60000) Object.assign(v, { d: p2, t: 'PNG' }); }
         alias.set(e.src, v); return v;
       };
       const wordPic = t => {
@@ -7717,8 +7729,8 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     if (item.link && t === normExt(item.ext) && !activeTrim(item)) return [{ name: `${baseOf(item.file.name)}.${t}`, blob: item.file }];
     switch (item.kind) {
       case 'image': return t === 'pdf' ? [await imagesToPdf([item], `${baseOf(item.file.name)}.pdf`)] : ['txt', 'docx', 'xlsx'].includes(t) ? imageOcr(item, t) : imageConvert(item, t);
-      case 'video': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : videoConvert(item, t);
-      case 'audio': return (t === 'txt' || t === 'srt') ? transcribe(item, t) : audioConvert(item, t);
+      case 'video': return ['txt', 'srt', 'vtt'].includes(t) ? transcribe(item, t) : videoConvert(item, t);
+      case 'audio': return ['txt', 'srt', 'vtt'].includes(t) ? transcribe(item, t) : audioConvert(item, t);
       case 'pdf': return t === 'txt' ? pdfToText(item) : t === 'docx' ? pdfToDocx(item) : t === 'xlsx' ? pdfToXlsx(item) : pdfToImages(item, t);
       case 'sheet': case 'json': return convertSheet(item, t);
       default: return convertDoc(item, t);
@@ -7749,8 +7761,9 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
       p.then(v => { stopWaiters.delete(rej); res(v); }, e => { stopWaiters.delete(rej); rej(e); });
     });
   }
+  let stopEarly = null;
   $('stop').addEventListener('click', () => {
-    stopRequested = true;
+    stopRequested = true; if (stopEarly) stopEarly();
     $('stop').disabled = true;
     stopWaiters.forEach(rej => rej(new Stopped())); stopWaiters.clear();
     if (activeJob) activeJob.cancel().catch(() => {});
@@ -7865,7 +7878,12 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     const todo = items.filter(it => opts.mode === 'meta' ? metaOk(it) : opts.mode === 'pdf' ? pdfOk(it) : opts.mode === 'trim' ? (it.kind === 'audio' || it.kind === 'video') : (opts.mode === 'bg' || opts.mode === 'up') ? bgOk(it) : opts.mode === 'tools' ? toolOk(it) : it.kind);
     if (!todo.length || busy) return;
     busy = true; $('stop').disabled = false;
-    if (stopRequested && winding.size) { renderQueue(); await Promise.race([Promise.allSettled([...winding]), new Promise(r => setTimeout(r, 6000))]); }
+    if (stopRequested && winding.size) { renderQueue(); 
+      let again = false; // «Стоп» pressed while the previous work is still winding down
+      await Promise.race([Promise.allSettled([...winding]), new Promise(r => setTimeout(r, 6000)), new Promise(r => { stopEarly = () => { again = true; r(); }; })]);
+      stopEarly = null;
+      if (again) { busy = false; todo.forEach(it => { it.status = 'error'; it.note = 'Остановлено'; }); renderQueue(); return; }
+    }
     stopRequested = false;
     holdScreen(true);
     clearResults();
@@ -7930,7 +7948,7 @@ blockquote{border-left:3px solid #c9ced6;margin:1em 0;padding:0 1em;color:#4b526
     $('view-title').textContent = name; $('view-sub').textContent = opt.sub || fmtSize(blob.size);
     $('view-zoom').hidden = true; $('view-save').hidden = !opt.save; vw.save = opt.save || null;
     $('view').hidden = false; $('view-close').focus();
-    const st = $('view-stage'), ext = extOf(name), kind = KIND[ext] || (ext === 'srt' ? 'txt' : ext === 'zip' ? 'zip' : '');
+    const st = $('view-stage'), ext = extOf(name), kind = KIND[ext] || (ext === 'srt' || ext === 'vtt' ? 'txt' : ext === 'zip' ? 'zip' : '');
     const msg = t => { st.innerHTML = `<div class="view-msg">${t}</div>`; };
     msg('<span class="spin"></span> Открываю…');
     try {
